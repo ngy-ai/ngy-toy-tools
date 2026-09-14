@@ -1,5 +1,7 @@
 //! 数据模型：分类与工具。
 
+// 预留的分类枚举项（WebOps/Daily/...）目前未启用，属有意为之的扩展位，抑制 dead_code 警告。
+#[allow(dead_code)]
 /// 工具分类。
 ///
 /// 目前仅启用 `All` / `DevTools` / `Encrypt` / `Other`，其余枚举项保留以便后续扩展，
@@ -19,6 +21,8 @@ pub enum Category {
 }
 
 impl Category {
+    // 全部分类（含预留项），供后续统一遍历使用；当前未引用，抑制 dead_code 警告。
+    #[allow(dead_code)]
     pub const ALL: &'static [Category] = &[
         Category::All,
         Category::DevTools,
@@ -66,7 +70,6 @@ pub struct Tool {
     pub id: &'static str,
     pub name: &'static str,
     pub description: &'static str,
-    pub view_count: &'static str,
     pub recommended: bool,
     pub category: Category,
     /// 首页卡片左上角的图标（emoji）。
@@ -84,7 +87,6 @@ pub const TOOLS: &[Tool] = &[
         id: "timestamp",
         name: "时间戳转换",
         description: "Unix 时间戳与日期互转",
-        view_count: "1.24千",
         recommended: true,
         category: Category::DevTools,
         icon: "🕒",
@@ -94,7 +96,6 @@ pub const TOOLS: &[Tool] = &[
         id: "json",
         name: "JSON 格式化",
         description: "JSON 美化与校验",
-        view_count: "1.62千",
         recommended: true,
         category: Category::DevTools,
         icon: "🧾",
@@ -104,7 +105,6 @@ pub const TOOLS: &[Tool] = &[
         id: "uuid",
         name: "UUID 生成",
         description: "生成 UUID v4",
-        view_count: "0.87千",
         recommended: false,
         category: Category::DevTools,
         icon: "🆔",
@@ -115,7 +115,6 @@ pub const TOOLS: &[Tool] = &[
         id: "md5",
         name: "MD5在线加密",
         description: "输入字符串生成 MD5",
-        view_count: "2.31千",
         recommended: true,
         category: Category::Encrypt,
         icon: "🔐",
@@ -125,7 +124,6 @@ pub const TOOLS: &[Tool] = &[
         id: "sha1",
         name: "SHA1 哈希",
         description: "输入文本生成 SHA1",
-        view_count: "0.71千",
         recommended: false,
         category: Category::Encrypt,
         icon: "🔏",
@@ -135,7 +133,6 @@ pub const TOOLS: &[Tool] = &[
         id: "sha256",
         name: "SHA256 哈希",
         description: "输入文本生成 SHA256",
-        view_count: "0.76千",
         recommended: true,
         category: Category::Encrypt,
         icon: "🛡️",
@@ -145,7 +142,6 @@ pub const TOOLS: &[Tool] = &[
         id: "sha512",
         name: "SHA512 哈希",
         description: "输入文本生成 SHA512",
-        view_count: "0.64千",
         recommended: false,
         category: Category::Encrypt,
         icon: "🔒",
@@ -155,7 +151,6 @@ pub const TOOLS: &[Tool] = &[
         id: "hmac",
         name: "HMAC-SHA256",
         description: "带密钥的消息摘要",
-        view_count: "0.58千",
         recommended: false,
         category: Category::Encrypt,
         icon: "🔑",
@@ -165,7 +160,6 @@ pub const TOOLS: &[Tool] = &[
         id: "crc32",
         name: "CRC32 校验",
         description: "计算文本的 CRC32",
-        view_count: "0.52千",
         recommended: false,
         category: Category::Encrypt,
         icon: "🔎",
@@ -175,7 +169,6 @@ pub const TOOLS: &[Tool] = &[
         id: "base64",
         name: "Base64 编解码",
         description: "Base64 编码与解码",
-        view_count: "0.98千",
         recommended: false,
         category: Category::Encrypt,
         icon: "📦",
@@ -185,7 +178,6 @@ pub const TOOLS: &[Tool] = &[
         id: "url",
         name: "URL 编解码",
         description: "百分号编码与解码",
-        view_count: "1.05千",
         recommended: false,
         category: Category::Encrypt,
         icon: "🔗",
@@ -195,7 +187,6 @@ pub const TOOLS: &[Tool] = &[
         id: "hex",
         name: "Hex 编解码",
         description: "十六进制编码与解码",
-        view_count: "0.61千",
         recommended: false,
         category: Category::Encrypt,
         icon: "🔡",

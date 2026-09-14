@@ -31,7 +31,6 @@ pub mod theme {
     pub const ACCENT_HOVER: u32 = 0x4338CA;
     pub const ACCENT_SOFT: u32 = 0xEEF2FF;
     pub const TAB_INACTIVE: u32 = 0x6B7280;
-    pub const STAR_ACTIVE: u32 = 0xF8C447;
     pub const SCROLLBAR_TRACK: u32 = 0xE9ECF4; // 滚动条轨道
     pub const SCROLLBAR_THUMB: u32 = 0xC3CAD8; // 滚动条滑块
     pub const SCROLLBAR_THUMB_ACTIVE: u32 = 0x9AA3B2; // 悬停 / 拖动中的滑块
