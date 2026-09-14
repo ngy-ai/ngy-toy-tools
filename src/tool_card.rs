@@ -32,6 +32,9 @@ pub mod theme {
     pub const ACCENT_SOFT: u32 = 0xEEF2FF;
     pub const TAB_INACTIVE: u32 = 0x6B7280;
     pub const STAR_ACTIVE: u32 = 0xF8C447;
+    pub const SCROLLBAR_TRACK: u32 = 0xE9ECF4; // 滚动条轨道
+    pub const SCROLLBAR_THUMB: u32 = 0xC3CAD8; // 滚动条滑块
+    pub const SCROLLBAR_THUMB_ACTIVE: u32 = 0x9AA3B2; // 悬停 / 拖动中的滑块
 
     /// 卡片静态阴影。
     pub fn shade() -> Vec<BoxShadow> {
@@ -179,7 +182,8 @@ impl Render for ToolCard {
             .p(px(20.))
             .gap(px(14.))
             .w(px(248.))
-            .h(px(168.))
+            // 高度交给内容决定：写死 168 会把底部操作区顶到卡片外（实际内容更高）。
+            .min_h(px(176.))
             .shadow(theme::shade())
             .cursor_pointer()
             .hover(|s| s.shadow(theme::shade_hover()).border_color(rgb(theme::ACCENT)))
@@ -237,12 +241,13 @@ impl Render for ToolCard {
                     .child(t.description.to_string()),
             );
 
-        // 底部分割线 + 操作区
+        // 底部分割线 + 操作区（`mt_auto` 让它贴在卡片底部）
         let footer = div()
             .flex()
             .flex_row()
             .justify_between()
             .items_center()
+            .mt_auto()
             .pt(px(8.))
             .border_t_1()
             .border_color(rgb(theme::BORDER))

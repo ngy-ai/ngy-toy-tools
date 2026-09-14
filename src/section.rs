@@ -32,6 +32,11 @@ impl CategorySection {
     pub fn category(&self) -> Category {
         self.category
     }
+
+    /// 该分类下是否没有工具（首页据此跳过空分类块）。
+    pub fn is_empty(&self) -> bool {
+        self.tools.is_empty()
+    }
 }
 
 impl Render for CategorySection {
