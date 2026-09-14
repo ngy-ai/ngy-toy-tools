@@ -2,6 +2,10 @@
 //!
 //! 启动后默认进入首页（工具分类 + 卡片列表），点击工具卡片进入对应工具页。
 
+// release 构建使用 windows 子系统：双击 exe 只出现 GUI，不弹命令行窗口。
+// debug 构建保留控制台，方便看日志和 panic。
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 mod app_root;
 mod home;
 mod md5;
