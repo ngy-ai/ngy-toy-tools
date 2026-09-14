@@ -27,6 +27,7 @@ pub mod theme {
     pub const TEXT_PRIMARY: u32 = 0x1F2430; // 标题
     pub const TEXT_SECONDARY: u32 = 0x6B7280; // 描述 / 计数
     pub const TEXT_MUTED: u32 = 0x9AA3B2;
+    pub const DANGER: u32 = 0xDC2626; // 错误提示（红）
     pub const ACCENT: u32 = 0x4F46E5; // 主色（靛蓝）
     pub const ACCENT_HOVER: u32 = 0x4338CA;
     pub const ACCENT_SOFT: u32 = 0xEEF2FF;

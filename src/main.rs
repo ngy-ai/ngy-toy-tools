@@ -10,6 +10,7 @@ mod app_root;
 mod home;
 mod md5;
 mod model;
+mod scroll_area;
 mod section;
 mod state;
 mod text_input;

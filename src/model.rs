@@ -95,7 +95,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         id: "json",
         name: "JSON 格式化",
-        description: "JSON 美化与校验",
+        description: "美化、压缩与转义转换",
         recommended: true,
         category: Category::DevTools,
         icon: "🧾",
