@@ -1,10 +1,11 @@
 //! UUID 生成工具页（UUID v4）。
 
 use crate::state::AppState;
-use crate::tool_card::{ghost_action, theme, tool_header};
+use crate::tool_card::{ghost_action, tool_header};
+use crate::theme::{self};
 use gpui::prelude::*;
 use gpui::ClipboardItem;
-use gpui::{div, px, rgb, App, Context, Entity, FontWeight, Render, Window};
+use gpui::{div, px, App, Context, Entity, FontWeight, Render, Window};
 use uuid::Uuid;
 
 pub struct UuidView {
@@ -27,28 +28,29 @@ impl UuidView {
 
 impl Render for UuidView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let header = tool_header("UUID 生成", self.state.clone(), cx);
+        let skin = theme::skin(cx);
+        let header = tool_header("UUID 生成", skin, self.state.clone(), cx);
 
         let block = div()
             .flex()
             .flex_col()
             .gap_3()
-            .bg(rgb(theme::BG_CARD))
+            .bg(skin.surface)
             .border_1()
-            .border_color(rgb(theme::BORDER))
+            .border_color(skin.border)
             .rounded(px(12.))
-            .shadow(theme::shade())
+            .shadow(skin.shade())
             .p(px(24.))
             .w(px(720.))
             .child(
                 div()
-                    .text_color(rgb(theme::TEXT_SECONDARY))
+                    .text_color(skin.text_muted)
                     .text_size(px(13.))
                     .child("当前 UUID v4："),
             )
             .child(
                 div()
-                    .text_color(rgb(theme::ACCENT))
+                    .text_color(skin.primary)
                     .text_size(px(20.))
                     .font_weight(FontWeight::BOLD)
                     .child(self.value.clone()),
@@ -62,7 +64,7 @@ impl Render for UuidView {
                     .child(ghost_action(
                         "重新生成",
                         "uuid-regen",
-                        cx,
+                        skin, cx,
                         |this, _ev, _window, cx| {
                             this.regenerate();
                             cx.notify();
@@ -71,7 +73,7 @@ impl Render for UuidView {
                     .child(ghost_action(
                         "复制",
                         "uuid-copy",
-                        cx,
+                        skin, cx,
                         move |this, _ev, _window, cx| {
                             cx.write_to_clipboard(ClipboardItem::new_string(this.value.clone()));
                         },
@@ -83,7 +85,7 @@ impl Render for UuidView {
             .flex_col()
             .w_full()
             .h_full()
-            .bg(rgb(theme::BG_PAGE))
+            .bg(skin.canvas)
             .child(header)
             .child(
                 div()

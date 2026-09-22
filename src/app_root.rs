@@ -12,11 +12,11 @@ use crate::sha256::Sha256View;
 use crate::sha512::Sha512View;
 use crate::state::AppState;
 use crate::timestamp::TimestampView;
-use crate::tool_card::theme;
+use crate::theme::{self};
 use crate::url::UrlView;
 use crate::uuid::UuidView;
 use gpui::prelude::*;
-use gpui::{div, rgb, App, AnyElement, Context, Entity, Render, Window};
+use gpui::{div, App, AnyElement, Context, Entity, Render, Window};
 
 /// 应用根视图，持有所有页面实体；按当前路由渲染对应页面。
 pub struct AppView {
@@ -73,6 +73,7 @@ impl AppView {
 
 impl Render for AppView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let skin = theme::skin(cx);
         let content: AnyElement = match self.state.read(cx).current_tool {
             None => self.home.clone().into_any_element(),
             Some("timestamp") => self.timestamp.clone().into_any_element(),
@@ -96,7 +97,7 @@ impl Render for AppView {
             .flex_col()
             .w_full()
             .h_full()
-            .bg(rgb(theme::BG_PAGE))
+            .bg(skin.canvas)
             .child(content)
     }
 }

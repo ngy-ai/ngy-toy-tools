@@ -1,7 +1,7 @@
 //! JSON 格式化工具页。
 //!
-//! 结构：多行输入框（固定高度 + 内部滚动）→ 一行转换操作 → 结果区（可滚动、可复制、可回填）。
-//! 六种转换：
+//! 布局：左栏「原始 JSON」（可编辑多行）｜右栏「结果」（只读多行输入框），
+//! 下方一排转换操作。六种转换：
 //! - 格式化 / 压缩：解析 JSON 后重新序列化（解析失败会在结果区给出原始错误）。
 //! - 中文转Unicode / Unicode转中文：按字符做 `\uXXXX` 互转（含代理对），不解析 JSON。
 //! - 添加转义 / 去除转义：JSON 字符串字面量内容的转义与还原。
@@ -9,37 +9,39 @@
 use crate::scroll_area::{scroll_area, ScrollBarHost, ScrollBarState};
 use crate::state::AppState;
 use crate::text_input::TextInput;
-use crate::tool_card::{ghost_action, theme, tool_header};
+use crate::tool_card::{ghost_action, tool_header};
+use crate::theme::{self, Skin};
 use gpui::prelude::*;
 use gpui::{
-    div, px, rgb, ClipboardItem, Context, Entity, FontWeight, Render, ScrollHandle, SharedString,
-    Styled, Subscription, Window,
+    div, px, App, ClipboardItem, Context, Div, Entity, FontWeight, Render, ScrollHandle,
+    Subscription, Window,
 };
 
-/// 输入框可见高度（px）。
-const INPUT_HEIGHT: f32 = 200.;
-/// 结果区可见高度（px）。
-const RESULT_HEIGHT: f32 = 180.;
+/// 输入框 / 结果区可见高度（px）。
+const FIELD_HEIGHT: f32 = 360.;
 
 pub struct JsonView {
     state: Entity<AppState>,
     input: Entity<TextInput>,
     input_scroll: ScrollHandle,
     input_bar: ScrollBarState,
+    result: Entity<TextInput>,
     result_scroll: ScrollHandle,
     result_bar: ScrollBarState,
-    /// 最近一次转换的结果：`Ok` 为正常输出，`Err` 为错误提示。
-    result: Option<Result<String, String>>,
-    /// 输入内容变化时跟随重绘（滚动条滑块的高度要跟着内容量走）。
+    /// 当前结果是否为错误（用于状态标签）。
+    error: Option<String>,
+    /// 输入内容变化时跟随重绘（滚动条滑块高度要跟着内容量走）。
     _input_watch: Subscription,
 }
 
 impl JsonView {
     pub fn new(state: Entity<AppState>, cx: &mut Context<Self>) -> Self {
         let input = TextInput::new_multiline(cx, "粘贴或输入 JSON，支持多行", 8);
+        let result = TextInput::new_multiline_readonly(cx, "结果将显示在这里（只读）", 1);
         let input_watch = cx.observe(&input, |this, _input, cx| {
             // 内容变了，滚动条的偏移上限也变了，补一帧让滑块跟上。
             this.input_bar.relayout_pending = true;
+            this.result_bar.relayout_pending = true;
             cx.notify();
         });
 
@@ -48,39 +50,41 @@ impl JsonView {
             input,
             input_scroll: ScrollHandle::new(),
             input_bar: ScrollBarState::new(),
+            result,
             result_scroll: ScrollHandle::new(),
             result_bar: ScrollBarState::new(),
-            result: None,
+            error: None,
             _input_watch: input_watch,
         }
     }
 
-    /// 执行一次转换：取输入 → 转换 → 结果放右边（输入为空则清空结果）。
+    /// 执行一次转换：取输入 → 转换 → 结果写进右侧只读框（输入为空则清空结果）。
     fn apply(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&str) -> Result<String, String>) {
         let text = self.input.read(cx).content.trim().to_string();
-        self.result = if text.is_empty() { None } else { Some(f(&text)) };
+        if text.is_empty() {
+            self.result.update(cx, |r, cx| r.clear(cx));
+            self.error = None;
+        } else {
+            match f(&text) {
+                Ok(out) => {
+                    self.result.update(cx, |r, cx| r.set_content(out, cx));
+                    self.error = None;
+                }
+                Err(e) => {
+                    self.result.update(cx, |r, cx| r.set_content(e.clone(), cx));
+                    self.error = Some(e);
+                }
+            }
+        }
         self.result_bar.relayout_pending = true;
         cx.notify();
     }
 
-    /// 结果区文本 + 颜色（未操作 / 正常 / 出错三态）。
-    fn result_view(&self) -> (SharedString, u32) {
-        match &self.result {
-            Some(Ok(text)) => (text.clone().into(), theme::TEXT_PRIMARY),
-            Some(Err(err)) => (err.clone().into(), theme::DANGER),
-            None => ("（还没有结果：在上面输入内容后点一个转换按钮）".into(), theme::TEXT_MUTED),
-        }
+    fn result_text(&self, cx: &App) -> String {
+        self.result.read(cx).content.to_string()
     }
 
-    fn result_text(&self) -> Option<String> {
-        match &self.result {
-            Some(Ok(text)) => Some(text.clone()),
-            Some(Err(err)) => Some(err.clone()),
-            None => None,
-        }
-    }
-
-    fn ops_row(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn ops_row(&self, skin: &'static Skin, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .flex()
             .flex_row()
@@ -89,37 +93,37 @@ impl JsonView {
             .child(ghost_action(
                 "格式化",
                 "json-op-format",
-                cx,
+                skin, cx,
                 |this, _ev, _window, cx| this.apply(cx, format_json),
             ))
             .child(ghost_action(
                 "压缩",
                 "json-op-compact",
-                cx,
+                skin, cx,
                 |this, _ev, _window, cx| this.apply(cx, compact_json),
             ))
             .child(ghost_action(
                 "中文转Unicode",
                 "json-op-to-unicode",
-                cx,
+                skin, cx,
                 |this, _ev, _window, cx| this.apply(cx, |s| Ok(to_unicode_escape(s))),
             ))
             .child(ghost_action(
                 "Unicode转中文",
                 "json-op-from-unicode",
-                cx,
+                skin, cx,
                 |this, _ev, _window, cx| this.apply(cx, |s| Ok(from_unicode_escape(s))),
             ))
             .child(ghost_action(
                 "添加转义",
                 "json-op-escape",
-                cx,
+                skin, cx,
                 |this, _ev, _window, cx| this.apply(cx, |s| Ok(add_escape(s))),
             ))
             .child(ghost_action(
                 "去除转义",
                 "json-op-unescape",
-                cx,
+                skin, cx,
                 |this, _ev, _window, cx| this.apply(cx, |s| Ok(remove_escape(s))),
             ))
     }
@@ -137,24 +141,24 @@ impl ScrollBarHost for JsonView {
 
 impl Render for JsonView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let skin = theme::skin(cx);
         self.input_bar.schedule_relayout(window, cx.entity_id());
         self.result_bar.schedule_relayout(window, cx.entity_id());
 
-        let header = tool_header("JSON 格式化", self.state.clone(), cx);
-        let (result_text, result_color) = self.result_view();
+        let header = tool_header("JSON 格式化", skin, self.state.clone(), cx);
 
-        // ---- 输入卡片 ----
-        let input_card = div()
+        // ---- 左栏：原始输入 ----
+        let left_card = div()
             .flex()
             .flex_col()
             .gap_3()
-            .bg(rgb(theme::BG_CARD))
+            .flex_1()
+            .bg(skin.surface)
             .border_1()
-            .border_color(rgb(theme::BORDER))
+            .border_color(skin.border)
             .rounded(px(12.))
-            .shadow(theme::shade())
+            .shadow(skin.shade())
             .p(px(24.))
-            .w(px(720.))
             .child(
                 div()
                     .flex()
@@ -163,62 +167,63 @@ impl Render for JsonView {
                     .items_center()
                     .child(
                         div()
-                            .text_color(rgb(theme::TEXT_PRIMARY))
+                            .text_color(skin.text)
                             .text_size(px(15.))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child("输入 JSON（支持多行）"),
+                            .child("原始 JSON（支持多行）"),
                     )
                     .child(ghost_action(
                         "清空",
                         "json-clear",
-                        cx,
+                        skin, cx,
                         |this, _ev, _window, cx| {
                             this.input.update(cx, |input, cx| input.clear(cx));
-                            this.result = None;
+                            this.result.update(cx, |r, cx| r.clear(cx));
+                            this.error = None;
                             cx.notify();
                         },
                     )),
             )
-            // 多行输入：固定高度 + 内部滚动（滚动条由 scroll_area 自绘）。
             .child(
                 scroll_area(
                     "json-input",
                     0,
                     &self.input_scroll,
                     self.input_bar.dragging,
+                    skin,
                     cx,
                     self.input.clone(),
                 )
-                .h(px(INPUT_HEIGHT)),
-            )
-            .child(self.ops_row(cx));
+                .h(px(FIELD_HEIGHT)),
+            );
 
-        // ---- 结果卡片 ----
-        let result_body = div()
-            .flex()
-            .flex_col()
-            .w_full()
-            .bg(rgb(theme::BG_PAGE))
-            .border_1()
-            .border_color(rgb(theme::BORDER))
-            .rounded(px(10.))
-            .p(px(14.))
-            .text_size(px(13.))
-            .line_height(px(20.))
-            .text_color(rgb(result_color))
-            .child(result_text);
-
-        let result_card = div()
+        // ---- 右栏：结果（只读） ----
+        let status_label: Option<Div> = match &self.error {
+            Some(_) => Some(
+                div()
+                    .text_color(skin.danger)
+                    .text_size(px(12.))
+                    .child("解析失败"),
+            ),
+            None if !self.result.read(cx).content.is_empty() => Some(
+                div()
+                    .text_color(skin.text_muted)
+                    .text_size(px(12.))
+                    .child("正常"),
+            ),
+            None => None,
+        };
+        let right_card = div()
             .flex()
             .flex_col()
             .gap_3()
-            .bg(rgb(theme::BG_CARD))
+            .flex_1()
+            .bg(skin.surface)
             .border_1()
-            .border_color(rgb(theme::BORDER))
+            .border_color(skin.border)
             .rounded(px(12.))
-            .shadow(theme::shade())
+            .shadow(skin.shade())
             .p(px(24.))
-            .w(px(720.))
             .child(
                 div()
                     .flex()
@@ -227,39 +232,30 @@ impl Render for JsonView {
                     .items_center()
                     .child(
                         div()
-                            .text_color(rgb(theme::TEXT_PRIMARY))
-                            .text_size(px(15.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child("结果"),
-                    )
-                    .child(
-                        div()
                             .flex()
                             .flex_row()
                             .items_center()
                             .gap_2()
-                            // 把结果回填到输入框，方便接着做下一步转换。
-                            .child(ghost_action(
-                                "↑ 用作输入",
-                                "json-result-to-input",
-                                cx,
-                                |this, _ev, _window, cx| {
-                                    if let Some(text) = this.result_text() {
-                                        this.input.update(cx, |input, cx| input.set_content(text, cx));
-                                    }
-                                },
-                            ))
-                            .child(ghost_action(
-                                "复制",
-                                "json-copy",
-                                cx,
-                                |this, _ev, _window, cx| {
-                                    if let Some(text) = this.result_text() {
-                                        cx.write_to_clipboard(ClipboardItem::new_string(text));
-                                    }
-                                },
-                            )),
-                    ),
+                            .child(
+                                div()
+                                    .text_color(skin.text)
+                                    .text_size(px(15.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child("结果（只读）"),
+                            )
+                            .child(status_label.unwrap_or_else(|| div())),
+                    )
+                    .child(ghost_action(
+                        "复制",
+                        "json-copy",
+                        skin, cx,
+                        |this, _ev, _window, cx| {
+                            let text = this.result_text(cx);
+                            if !text.is_empty() {
+                                cx.write_to_clipboard(ClipboardItem::new_string(text));
+                            }
+                        },
+                    )),
             )
             .child(
                 scroll_area(
@@ -267,10 +263,11 @@ impl Render for JsonView {
                     1,
                     &self.result_scroll,
                     self.result_bar.dragging,
+                    skin,
                     cx,
-                    result_body,
+                    self.result.clone(),
                 )
-                .h(px(RESULT_HEIGHT)),
+                .h(px(FIELD_HEIGHT)),
             );
 
         div()
@@ -278,7 +275,7 @@ impl Render for JsonView {
             .flex_col()
             .w_full()
             .h_full()
-            .bg(rgb(theme::BG_PAGE))
+            .bg(skin.canvas)
             .child(header)
             .child(
                 div()
@@ -288,8 +285,17 @@ impl Render for JsonView {
                     .items_start()
                     .p(px(32.))
                     .w_full()
-                    .child(input_card)
-                    .child(result_card),
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .gap_4()
+                            .items_stretch()
+                            .w_full()
+                            .child(left_card)
+                            .child(right_card),
+                    )
+                    .child(self.ops_row(skin, cx)),
             )
     }
 }

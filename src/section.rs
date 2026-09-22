@@ -4,9 +4,10 @@
 
 use crate::model::{Category, TOOLS};
 use crate::state::AppState;
-use crate::tool_card::{theme, ToolCard};
+use crate::tool_card::ToolCard;
+use crate::theme::{self};
 use gpui::prelude::*;
-use gpui::{div, px, rgb, App, Context, Entity, FontWeight, Render, Window};
+use gpui::{div, px, App, Context, Entity, FontWeight, Render, Window};
 
 /// 单个分类块：标题 + 工具网格。
 pub struct CategorySection {
@@ -40,7 +41,8 @@ impl CategorySection {
 }
 
 impl Render for CategorySection {
-    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let skin = theme::skin(cx);
         let mut block = div()
             .flex()
             .flex_col()
@@ -59,11 +61,11 @@ impl Render for CategorySection {
                         .w(px(4.))
                         .h(px(18.))
                         .rounded(px(2.))
-                        .bg(rgb(theme::ACCENT)),
+                        .bg(skin.primary),
                 )
                 .child(
                     div()
-                        .text_color(rgb(theme::TEXT_PRIMARY))
+                        .text_color(skin.text)
                         .text_size(px(20.))
                         .font_weight(FontWeight::BOLD)
                         .child(self.category.section_title().to_string()),

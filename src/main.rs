@@ -9,11 +9,15 @@
 mod app_root;
 mod home;
 mod md5;
+mod multiline_field;
 mod model;
 mod scroll_area;
 mod section;
+mod settings;
+mod skin_picker;
 mod state;
 mod text_input;
+mod theme;
 mod timestamp;
 mod tool_card;
 mod url;
@@ -30,14 +34,36 @@ mod hex;
 use crate::app_root::AppView;
 use crate::state::AppState;
 use crate::text_input::register_keys;
+use crate::theme::{Preference, SkinPreference};
 use gpui::prelude::*;
-use gpui::{App, Bounds, WindowBackgroundAppearance, WindowBounds, WindowOptions, px, size};
+use gpui::{
+    App, Bounds, WindowAppearance, WindowBackgroundAppearance, WindowBounds, WindowOptions, px, size,
+};
 use gpui_platform::application;
 
 fn main() {
     application().run(move |cx: &mut App| {
         // 注册输入框所需的全局快捷键
         register_keys(cx);
+
+        // 皮肤偏好：启动时读一次盘，作为全局状态 + 平台外观。
+        // 必须在 open_window 之前设置：WindowOptions 里没有 appearance 字段，
+        // 只有先设好，第一帧才会是正确的皮肤（Windows 上 set_window_appearance
+        // 是空实现，靠 theme::skin() 每帧读偏好兜底，两条路互为保险）。
+        let preference = settings::load();
+        cx.set_global(SkinPreference(preference));
+        cx.set_window_appearance(match preference {
+            Preference::System => None,
+            Preference::Fixed(polarity) => {
+                Some(match polarity {
+                    crate::theme::Polarity::Dark => WindowAppearance::Dark,
+                    crate::theme::Polarity::Light => WindowAppearance::Light,
+                })
+            }
+        });
+        // 设 NGY_SKIN_TRACE=1 时把「偏好 × 平台外观 → 选中的色板」打出来，
+        // 供没有交互桌面的环境做皮肤自检（抓不到像素时这是唯一可用的证据）。
+        theme::trace("startup", cx);
 
         // 创建应用级共享状态
         let state = cx.new(|_| AppState::new());

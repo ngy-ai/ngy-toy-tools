@@ -5,11 +5,12 @@
 use crate::model::Category;
 use crate::scroll_area::{scroll_area, ScrollBarHost, ScrollBarState};
 use crate::section::CategorySection;
+use crate::skin_picker::skin_picker;
 use crate::state::AppState;
-use crate::tool_card::theme;
+use crate::theme::{self, Skin};
 use gpui::prelude::*;
 use gpui::{
-    div, px, rgb, App, Context, Entity, FontWeight, Point, Render, ScrollHandle, Styled, Window,
+    div, px, App, Context, Entity, FontWeight, Point, Render, ScrollHandle, Styled, Window,
 };
 
 /// 首页视图。
@@ -41,7 +42,7 @@ impl HomeView {
         }
     }
 
-    fn render_brand(&self) -> impl IntoElement {
+    fn render_brand(&self, skin: &'static Skin, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .flex()
             .flex_row()
@@ -49,43 +50,63 @@ impl HomeView {
             .gap_3()
             .px(px(40.))
             .py(px(20.))
-            .bg(rgb(theme::BG_CARD))
+            .bg(skin.surface)
             .child(
                 div()
                     .flex()
+                    .flex_row()
                     .items_center()
-                    .justify_center()
-                    .w(px(40.))
-                    .h(px(40.))
-                    .rounded(px(11.))
-                    .bg(rgb(theme::ACCENT))
-                    .text_color(rgb(0xFFFFFF))
-                    .text_size(px(20.))
-                    .font_weight(FontWeight::BOLD)
-                    .child("⚡"),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(1.))
+                    .gap_3()
                     .child(
                         div()
-                            .text_color(rgb(theme::TEXT_PRIMARY))
-                            .text_size(px(18.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .w(px(40.))
+                            .h(px(40.))
+                            .rounded(px(11.))
+                            .bg(skin.primary)
+                            .text_color(skin.on_primary)
+                            .text_size(px(20.))
                             .font_weight(FontWeight::BOLD)
-                            .child("DevTools 工具箱"),
+                            .child("⚡"),
                     )
                     .child(
                         div()
-                            .text_color(rgb(theme::TEXT_MUTED))
-                            .text_size(px(12.))
-                            .child("开发者常用小工具，即开即用"),
+                            .flex()
+                            .flex_col()
+                            .gap(px(1.))
+                            .child(
+                                div()
+                                    .text_color(skin.text)
+                                    .text_size(px(18.))
+                                    .font_weight(FontWeight::BOLD)
+                                    .child("DevTools 工具箱"),
+                            )
+                            .child(
+                                div()
+                                    .text_color(skin.text_faint)
+                                    .text_size(px(12.))
+                                    .child("开发者常用小工具，即开即用"),
+                            ),
                     ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .justify_end()
+                    .flex_grow(1.)
+                    .child(skin_picker(skin, cx)),
             )
     }
 
-    fn render_tab_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_tab_bar(
+        &self,
+        skin: &'static Skin,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let current = self
             .state
             .read_with(cx, |s, _| s.current_category);
@@ -97,9 +118,9 @@ impl HomeView {
             .gap_6()
             .px(px(40.))
             .py(px(14.))
-            .bg(rgb(theme::BG_CARD))
+            .bg(skin.surface)
             .border_b_1()
-            .border_color(rgb(theme::BORDER));
+            .border_color(skin.border);
 
         // 顶部 Tab 栏：固定「全部」+ 动态遍历已启用分类（排除 All）。
         let mut tabs: Vec<(&str, Category)> = vec![("全部", Category::All)];
@@ -116,11 +137,11 @@ impl HomeView {
 
             let tab = div()
                 .relative()
-                .text_color(rgb(if active {
-                    theme::ACCENT
+                .text_color(if active {
+                    skin.primary
                 } else {
-                    theme::TAB_INACTIVE
-                }))
+                    skin.text_muted
+                })
                 .text_size(px(15.))
                 .font_weight(if active {
                     FontWeight::SEMIBOLD
@@ -129,7 +150,7 @@ impl HomeView {
                 })
                 .cursor_pointer()
                 .px(px(4.))
-                .hover(|style| style.text_color(rgb(theme::ACCENT)))
+                .hover(move |style| style.text_color(skin.primary))
                 .child(label.clone())
                 .child(
                     div()
@@ -140,9 +161,11 @@ impl HomeView {
                         .h(px(2.))
                         .rounded(px(2.))
                         .bg(if active {
-                            rgb(theme::ACCENT)
+                            skin.primary
                         } else {
-                            rgb(0xFFFFFF)
+                            // 未选中项的指示条与 Tab 栏底色同色 = 不可见，
+                            // 但保留占位以免选中时整行跳动。
+                            skin.surface
                         }),
                 )
                 .id(label)
@@ -168,13 +191,14 @@ impl ScrollBarHost for HomeView {
 
 impl Render for HomeView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let skin = theme::skin(cx);
         // 滚动总量要等首帧布局/prepaint 之后才知道，补一次重绘让滚动条显示出来。
         self.bar.schedule_relayout(window, cx.entity_id());
 
         // 品牌头部
-        let brand = self.render_brand();
+        let brand = self.render_brand(skin, cx);
         // 顶部 Tab 栏
-        let tab_bar = self.render_tab_bar(cx);
+        let tab_bar = self.render_tab_bar(skin, cx);
 
         let current = self
             .state
@@ -205,12 +229,12 @@ impl Render for HomeView {
             .flex_col()
             .w_full()
             .h_full()
-            .bg(rgb(theme::BG_PAGE))
+            .bg(skin.canvas)
             .child(brand)
             .child(tab_bar)
             // 内容区 + 覆盖在右侧留白上的滚动条
             .child(
-                scroll_area("home-content", 0, &self.scroll, self.bar.dragging, cx, content)
+                scroll_area("home-content", 0, &self.scroll, self.bar.dragging, skin, cx, content)
                     .flex_grow(1.0)
                     .min_h(px(0.)),
             )

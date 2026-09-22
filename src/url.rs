@@ -4,10 +4,11 @@
 
 use crate::state::AppState;
 use crate::text_input::TextInput;
-use crate::tool_card::{ghost_action, theme, tool_header};
+use crate::tool_card::{ghost_action, tool_header};
+use crate::theme::{self};
 use gpui::prelude::*;
 use gpui::ClipboardItem;
-use gpui::{div, px, rgb, App, Context, Entity, FontWeight, Render, Window};
+use gpui::{div, px, App, Context, Entity, FontWeight, Render, Window};
 use urlencoding::{decode, encode};
 
 pub struct UrlView {
@@ -49,24 +50,25 @@ impl UrlView {
 
 impl Render for UrlView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let skin = theme::skin(cx);
         let encoded = self.encoded(cx);
         let decoded = self.decoded(cx);
-        let header = tool_header("URL 编解码", self.state.clone(), cx);
+        let header = tool_header("URL 编解码", skin, self.state.clone(), cx);
 
         let encode_block = div()
             .flex()
             .flex_col()
             .gap_2()
-            .bg(rgb(theme::BG_CARD))
+            .bg(skin.surface)
             .border_1()
-            .border_color(rgb(theme::BORDER))
+            .border_color(skin.border)
             .rounded(px(12.))
-            .shadow(theme::shade())
+            .shadow(skin.shade())
             .p(px(24.))
             .w(px(720.))
             .child(
                 div()
-                    .text_color(rgb(theme::TEXT_PRIMARY))
+                    .text_color(skin.text)
                     .text_size(px(15.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .child("文本 → 编码"),
@@ -80,20 +82,20 @@ impl Render for UrlView {
                     .gap_2()
                     .child(
                         div()
-                            .text_color(rgb(theme::TEXT_SECONDARY))
+                            .text_color(skin.text_muted)
                             .text_size(px(13.))
                             .child("结果："),
                     )
                     .child(
                         div()
-                            .text_color(rgb(theme::TEXT_PRIMARY))
+                            .text_color(skin.text)
                             .text_size(px(15.))
                             .child(encoded.clone().unwrap_or_else(|| "（请输入文本）".into())),
                     )
                     .child(ghost_action(
                         "复制",
                         "url-encode-copy",
-                        cx,
+                        skin, cx,
                         move |this, _ev, _window, cx| {
                             if let Some(text) = this.encoded(cx) {
                                 cx.write_to_clipboard(ClipboardItem::new_string(text));
@@ -106,16 +108,16 @@ impl Render for UrlView {
             .flex()
             .flex_col()
             .gap_2()
-            .bg(rgb(theme::BG_CARD))
+            .bg(skin.surface)
             .border_1()
-            .border_color(rgb(theme::BORDER))
+            .border_color(skin.border)
             .rounded(px(12.))
-            .shadow(theme::shade())
+            .shadow(skin.shade())
             .p(px(24.))
             .w(px(720.))
             .child(
                 div()
-                    .text_color(rgb(theme::TEXT_PRIMARY))
+                    .text_color(skin.text)
                     .text_size(px(15.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .child("编码 → 文本"),
@@ -129,20 +131,20 @@ impl Render for UrlView {
                     .gap_2()
                     .child(
                         div()
-                            .text_color(rgb(theme::TEXT_SECONDARY))
+                            .text_color(skin.text_muted)
                             .text_size(px(13.))
                             .child("结果："),
                     )
                     .child(
                         div()
-                            .text_color(rgb(theme::TEXT_PRIMARY))
+                            .text_color(skin.text)
                             .text_size(px(15.))
                             .child(decoded.clone().unwrap_or_else(|| "（请输入编码串）".into())),
                     )
                     .child(ghost_action(
                         "复制",
                         "url-decode-copy",
-                        cx,
+                        skin, cx,
                         move |this, _ev, _window, cx| {
                             if let Some(text) = this.decoded(cx) {
                                 cx.write_to_clipboard(ClipboardItem::new_string(text));
@@ -156,7 +158,7 @@ impl Render for UrlView {
             .flex_col()
             .w_full()
             .h_full()
-            .bg(rgb(theme::BG_PAGE))
+            .bg(skin.canvas)
             .child(header)
             .child(
                 div()

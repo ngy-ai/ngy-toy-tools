@@ -9,12 +9,13 @@
 //!   高度随内容增长；把它包进固定高度的 `scroll_area` 即可获得内部滚动。
 //! - 一次性 `register_keys(cx)`。
 
+use crate::theme;
 use std::ops::Range;
 
 use gpui::actions;
 use gpui::ClipboardItem;
 use gpui::{
-    div, fill, hsla, point, prelude::*, px, relative, rgb, rgba, size, white, App, AvailableSpace,
+    div, fill, point, prelude::*, px, relative, size, App, AvailableSpace,
     Bounds, Context, CursorStyle, ElementId, ElementInputHandler, Entity, EntityInputHandler,
     FocusHandle, Focusable, GlobalElementId, Hsla, InspectorElementId, KeyBinding, LayoutId,
     MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PaintQuad, Pixels, Point, ShapedLine,
@@ -64,20 +65,37 @@ pub struct TextInput {
     last_line_height: Pixels,
     last_bounds: Option<Bounds<Pixels>>,
     is_selecting: bool,
+    /// 只读模式：禁止编辑（拦截所有写入路径），但保留光标定位、选择与复制。
+    readonly: bool,
 }
 
 impl TextInput {
     /// 单行输入框。
     pub fn new(cx: &mut App, placeholder: &str) -> Entity<Self> {
-        Self::build(cx, placeholder, false, 1)
+        Self::build(cx, placeholder, false, 1, false)
     }
 
     /// 多行输入框。`min_rows` 为内容不足时的最小行数。
     pub fn new_multiline(cx: &mut App, placeholder: &str, min_rows: usize) -> Entity<Self> {
-        Self::build(cx, placeholder, true, min_rows.max(1))
+        Self::build(cx, placeholder, true, min_rows.max(1), false)
     }
 
-    fn build(cx: &mut App, placeholder: &str, multiline: bool, min_rows: usize) -> Entity<Self> {
+    /// 只读多行输入框（结果预览用）：允许光标定位、选择与复制，但禁止任何编辑写入。
+    pub fn new_multiline_readonly(
+        cx: &mut App,
+        placeholder: &str,
+        min_rows: usize,
+    ) -> Entity<Self> {
+        Self::build(cx, placeholder, true, min_rows.max(1), true)
+    }
+
+    fn build(
+        cx: &mut App,
+        placeholder: &str,
+        multiline: bool,
+        min_rows: usize,
+        readonly: bool,
+    ) -> Entity<Self> {
         cx.new(|cx| Self {
             focus_handle: cx.focus_handle(),
             content: "".into(),
@@ -87,6 +105,7 @@ impl TextInput {
             marked_range: None,
             multiline,
             min_rows,
+            readonly,
             last_layout: None,
             last_lines: Vec::new(),
             last_line_height: px(0.),
@@ -279,6 +298,9 @@ impl TextInput {
     }
 
     fn paste(&mut self, _: &Paste, window: &mut Window, cx: &mut Context<Self>) {
+        if self.readonly {
+            return;
+        }
         if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
             let text = if self.multiline {
                 // 多行：统一成 `\n`，保留换行。
@@ -300,6 +322,9 @@ impl TextInput {
     }
 
     fn cut(&mut self, _: &Cut, window: &mut Window, cx: &mut Context<Self>) {
+        if self.readonly {
+            return;
+        }
         if !self.selected_range.is_empty() {
             cx.write_to_clipboard(ClipboardItem::new_string(
                 self.content[self.selected_range.clone()].to_string(),
@@ -480,6 +505,9 @@ impl EntityInputHandler for TextInput {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.readonly {
+            return;
+        }
         let range = range_utf16
             .as_ref()
             .map(|range_utf16| self.range_from_utf16(range_utf16))
@@ -502,6 +530,9 @@ impl EntityInputHandler for TextInput {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.readonly {
+            return;
+        }
         let range = range_utf16
             .as_ref()
             .map(|range_utf16| self.range_from_utf16(range_utf16))
@@ -718,6 +749,7 @@ impl Element for TextElement {
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, Self::RequestLayoutState) {
+        let skin = theme::skin(cx);
         let mut style = Style::default();
         style.size.width = relative(1.).into();
 
@@ -737,7 +769,8 @@ impl Element for TextElement {
                 if input.content.is_empty() {
                     (
                         input.placeholder.clone(),
-                        hsla(0., 0., 0., 0.2),
+                        // 占位符不能写死半透明黑：深色皮肤下要换成半透明白。
+                        skin.text_placeholder,
                         None,
                         input.min_rows,
                     )
@@ -792,6 +825,7 @@ impl Element for TextElement {
         window: &mut Window,
         cx: &mut App,
     ) -> Self::PrepaintState {
+        let skin = theme::skin(cx);
         let style = window.text_style().clone();
         let font_size = style.font_size.to_pixels(window.rem_size());
         let line_height = window.pixel_snap(
@@ -813,7 +847,7 @@ impl Element for TextElement {
         };
 
         let (display_text, text_color) = if content.is_empty() {
-            (placeholder, hsla(0., 0., 0., 0.2))
+            (placeholder, skin.text_placeholder)
         } else {
             (content.clone(), style.color)
         };
@@ -835,7 +869,7 @@ impl Element for TextElement {
             let mut selection = Vec::new();
             if !selected_range.is_empty() {
                 for rect in selection_rects(&lines, &selected_range, line_height, &bounds) {
-                    selection.push(fill(rect, rgba(0x3311ff30)));
+                    selection.push(fill(rect, skin.selection));
                 }
             }
             let cursor_quad = if selected_range.is_empty() {
@@ -845,7 +879,7 @@ impl Element for TextElement {
                             point(bounds.left() + pos.x, bounds.top() + pos.y),
                             size(px(2.), line_height),
                         ),
-                        gpui::blue(),
+                        skin.caret,
                     )
                 })
             } else {
@@ -874,7 +908,7 @@ impl Element for TextElement {
                         point(bounds.left() + cursor_pos, bounds.top()),
                         size(px(2.), bounds.bottom() - bounds.top()),
                     ),
-                    gpui::blue(),
+                    skin.caret,
                 )),
             )
         } else {
@@ -890,7 +924,7 @@ impl Element for TextElement {
                             bounds.bottom(),
                         ),
                     ),
-                    rgba(0x3311ff30),
+                    skin.selection,
                 )],
                 None,
             )
@@ -976,42 +1010,60 @@ impl Element for TextElement {
 
 impl Render for TextInput {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let skin = theme::skin(cx);
         let multiline = self.multiline;
-        div()
+        let readonly = self.readonly;
+        let mut el = div()
             .flex()
             .key_context("TextInput")
             .track_focus(&self.focus_handle(cx))
-            .cursor(CursorStyle::IBeam)
-            .on_action(cx.listener(Self::backspace))
-            .on_action(cx.listener(Self::delete))
-            .on_action(cx.listener(Self::left))
-            .on_action(cx.listener(Self::right))
-            .on_action(cx.listener(Self::up))
-            .on_action(cx.listener(Self::down))
-            .on_action(cx.listener(Self::select_left))
-            .on_action(cx.listener(Self::select_right))
-            .on_action(cx.listener(Self::select_all))
-            .on_action(cx.listener(Self::home))
-            .on_action(cx.listener(Self::end))
-            .on_action(cx.listener(Self::enter))
-            .on_action(cx.listener(Self::show_character_palette))
-            .on_action(cx.listener(Self::paste))
-            .on_action(cx.listener(Self::cut))
-            .on_action(cx.listener(Self::copy))
-            .on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
-            .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
-            .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_mouse_up))
-            .on_mouse_move(cx.listener(Self::on_mouse_move))
-            .bg(white())
+            .cursor(if readonly {
+                CursorStyle::Arrow
+            } else {
+                CursorStyle::IBeam
+            })
+            // 正文色要显式给：输入内容的 shaping 用的是窗口文本样式（从祖先继承），
+            // 不设的话深色皮肤下会拿到默认的近黑色，在暗底上看不见。
+            .text_color(skin.text)
+            .bg(if readonly {
+                skin.input_readonly
+            } else {
+                skin.input
+            })
             .border_1()
-            .border_color(rgb(0xD7DCE5))
+            .border_color(skin.input_border)
             .rounded(px(10.))
             .px(px(14.))
             .py(px(9.))
             .line_height(px(if multiline { 22. } else { 30. }))
             .text_size(px(if multiline { 14. } else { 18. }))
-            .hover(|s| s.border_color(rgb(0x4F46E5)))
-            .child(TextElement { input: cx.entity() })
+            .on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
+            .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
+            .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_mouse_up))
+            .on_mouse_move(cx.listener(Self::on_mouse_move))
+            .on_action(cx.listener(Self::select_all))
+            .on_action(cx.listener(Self::copy));
+
+        if !readonly {
+            el = el
+                .on_action(cx.listener(Self::backspace))
+                .on_action(cx.listener(Self::delete))
+                .on_action(cx.listener(Self::left))
+                .on_action(cx.listener(Self::right))
+                .on_action(cx.listener(Self::up))
+                .on_action(cx.listener(Self::down))
+                .on_action(cx.listener(Self::select_left))
+                .on_action(cx.listener(Self::select_right))
+                .on_action(cx.listener(Self::home))
+                .on_action(cx.listener(Self::end))
+                .on_action(cx.listener(Self::enter))
+                .on_action(cx.listener(Self::show_character_palette))
+                .on_action(cx.listener(Self::paste))
+                .on_action(cx.listener(Self::cut))
+                .hover(move |s| s.border_color(skin.primary));
+        }
+
+        el.child(TextElement { input: cx.entity() })
     }
 }
 

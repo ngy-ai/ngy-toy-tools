@@ -9,6 +9,9 @@ authors = ["admin"]
 name = "ngy-toy-tools"
 path = "src/main.rs"
 
+[build-dependencies]
+winresource = "0.1"
+
 [dependencies]
 gpui = { git = "https://github.com/zed-industries/zed.git", package = "gpui", rev = "91c57e81470e760f90d1f04f771577bfc09b39c7" }
 gpui_platform = { git = "https://github.com/zed-industries/zed.git", package = "gpui_platform", rev = "91c57e81470e760f90d1f04f771577bfc09b39c7" }

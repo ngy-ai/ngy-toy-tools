@@ -10,16 +10,16 @@
 //! // 1) 视图里放一个 ScrollBarState 字段，构造时 ScrollBarState::new()
 //! // 2) render 里先补帧：self.bar.schedule_relayout(window, cx.entity_id());
 //! // 3) 用 scroll_area(...) 包住滚动内容，并自行决定容器高度
-//! .child(scroll_area("json-input", 0, &self.scroll, self.bar.dragging, cx, content).h(px(220.)))
+//! .child(scroll_area("json-input", 0, &self.scroll, self.bar.dragging, skin, cx, content).h(px(220.)))
 //! ```
 //!
 //! 注意：滚动条是**内联渲染**的（不是独立子视图），因为滚轮滚动时 GPUI 只会
 //! `notify` 当前视图，独立子视图不会重绘，滑块就会停在原地不动。
 
-use crate::tool_card::theme;
+use crate::theme::Skin;
 use gpui::prelude::*;
 use gpui::{
-    div, px, rgb, Context, Div, EntityId, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    div, px, Context, Div, EntityId, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
     Pixels, Point, Render, ScrollHandle, SharedString, Stateful, Styled, Window,
 };
 
@@ -108,13 +108,15 @@ fn offset_for_bar_y(scroll: &ScrollHandle, mouse_y: f32, grab_offset: f32) -> Pi
 
 /// 可滚动内容区 + 覆盖在右侧的自绘滚动条。
 ///
-/// `id` 同时用作滚动容器的元素 id（必须唯一）；`index` 是该滚动条在视图里的序号。
+/// `id` 同时用作滚动容器的元素 id（必须唯一）；`index` 是该滚动条在视图里的序号；
+/// `skin` 由调用方在自己的 `render` 里取好传进来（滚动条颜色也随皮肤）。
 /// 返回的 `Div` 已经带 `relative`，高度/伸缩请由调用方设置（`h(px(...))` 或 `flex_grow(1.)`）。
 pub fn scroll_area<V, E>(
     id: &str,
     index: usize,
     scroll: &ScrollHandle,
     dragging: bool,
+    skin: &'static Skin,
     cx: &mut Context<V>,
     content: E,
 ) -> Div
@@ -185,11 +187,11 @@ where
     // 内容未溢出：不画轨道与滑块（但要保留 on_mouse_up 等监听，拖动状态不能卡住）。
     if let Some((_, thumb_h, thumb_top)) = metrics {
         let thumb_bg = if dragging {
-            theme::SCROLLBAR_THUMB_ACTIVE
+            skin.scrollbar_thumb_active
         } else {
-            theme::SCROLLBAR_THUMB
+            skin.scrollbar_thumb
         };
-        track = track.bg(rgb(theme::SCROLLBAR_TRACK)).child(
+        track = track.bg(skin.scrollbar_track).child(
             div()
                 .absolute()
                 .top(px(thumb_top))
@@ -197,8 +199,8 @@ where
                 .w_full()
                 .h(px(thumb_h))
                 .rounded(px(BAR_WIDTH / 2.))
-                .bg(rgb(thumb_bg))
-                .hover(|s| s.bg(rgb(theme::SCROLLBAR_THUMB_ACTIVE))),
+                .bg(thumb_bg)
+                .hover(move |s| s.bg(skin.scrollbar_thumb_active)),
         );
     }
 
