@@ -13,12 +13,10 @@ use crate::tool_card::{ghost_action, tool_header};
 use crate::theme::{self, Skin};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    div, px, App, ClipboardItem, Context, Div, Entity, FontWeight, Render, ScrollHandle,
+    div, px, App, ClipboardItem, Context, Div, Entity, FontWeight, Hsla, Render, ScrollHandle,
     Subscription, Window,
 };
-
-/// 输入框 / 结果区可见高度（px）。
-const FIELD_HEIGHT: f32 = 360.;
+use std::ops::Range;
 
 pub struct JsonView {
     state: Entity<AppState>,
@@ -37,7 +35,10 @@ pub struct JsonView {
 impl JsonView {
     pub fn new(state: Entity<AppState>, cx: &mut Context<Self>) -> Self {
         let input = TextInput::new_multiline(cx, "粘贴或输入 JSON，支持多行", 8);
+        // 输入与结果都上 JSON 高亮：结果区里的错误信息是纯文本，扫不到 token 就不着色。
+        input.update(cx, |input, cx| input.set_highlighter(json_highlight, cx));
         let result = TextInput::new_multiline_readonly(cx, "结果将显示在这里（只读）", 1);
+        result.update(cx, |result, cx| result.set_highlighter(json_highlight, cx));
         let input_watch = cx.observe(&input, |this, _input, cx| {
             // 内容变了，滚动条的偏移上限也变了，补一帧让滑块跟上。
             this.input_bar.relayout_pending = true;
@@ -194,7 +195,8 @@ impl Render for JsonView {
                     cx,
                     self.input.clone(),
                 )
-                .h(px(FIELD_HEIGHT)),
+                .flex_grow(1.0)
+                .min_h(px(0.)),
             );
 
         // ---- 右栏：结果（只读） ----
@@ -267,7 +269,8 @@ impl Render for JsonView {
                     cx,
                     self.result.clone(),
                 )
-                .h(px(FIELD_HEIGHT)),
+                .flex_grow(1.0)
+                .min_h(px(0.)),
             );
 
         div()
@@ -282,9 +285,12 @@ impl Render for JsonView {
                     .flex()
                     .flex_col()
                     .gap_4()
-                    .items_start()
                     .p(px(32.))
                     .w_full()
+                    // 内容区吃掉顶栏之外的全部高度，卡片行再往下传给两张卡片，
+                    // 卡片里的多行输入框才能一路撑到底（而不是固定高度留一片空白）。
+                    .flex_grow(1.)
+                    .min_h(px(0.))
                     .child(
                         div()
                             .flex()
@@ -292,12 +298,96 @@ impl Render for JsonView {
                             .gap_4()
                             .items_stretch()
                             .w_full()
+                            .flex_grow(1.)
+                            .min_h(px(0.))
                             .child(left_card)
                             .child(right_card),
                     )
                     .child(self.ops_row(skin, cx)),
             )
     }
+}
+
+// ===================== JSON 语法高亮 =====================
+
+/// JSON 语法高亮：扫一遍内容，给出「哪些字节区间该用什么颜色」。
+///
+/// 只做词法近似（不建语法树），所以残缺/非法 JSON 也能正常上色 —— 编辑器里最该有的
+/// 行为就是边打边着色，不该因为少一个括号整篇掉色。颜色全部来自皮肤，实现里不写死色值。
+fn json_highlight(src: &str, skin: &Skin) -> Vec<(Range<usize>, Hsla)> {
+    // 每帧全量跑一次，成本与长度线性相关；超大文本直接放弃上色，保住打字流畅。
+    const MAX_HIGHLIGHT_BYTES: usize = 200_000;
+    if src.len() > MAX_HIGHLIGHT_BYTES {
+        return Vec::new();
+    }
+
+    let bytes = src.as_bytes();
+    let mut spans: Vec<(Range<usize>, Hsla)> = Vec::new();
+    let mut i = 0;
+
+    while i < bytes.len() {
+        match bytes[i] {
+            b'"' => {
+                // 字符串：吃到配对的 `"` 为止，`\"` 不算结束。
+                let start = i;
+                i += 1;
+                while i < bytes.len() {
+                    match bytes[i] {
+                        b'\\' => i += 2,
+                        b'"' => {
+                            i += 1;
+                            break;
+                        }
+                        _ => i += 1,
+                    }
+                }
+                let end = i.min(bytes.len());
+
+                // 跳过空白后跟冒号的字符串是键名，其余当字符串值。
+                let mut look = end;
+                while look < bytes.len() && bytes[look].is_ascii_whitespace() {
+                    look += 1;
+                }
+                let color = if bytes.get(look) == Some(&b':') {
+                    skin.syntax_key
+                } else {
+                    skin.syntax_string
+                };
+                spans.push((start..end, color));
+                i = end;
+            }
+            b'0'..=b'9' | b'-' | b'+' => {
+                let start = i;
+                i += 1;
+                while i < bytes.len()
+                    && matches!(bytes[i], b'0'..=b'9' | b'.' | b'e' | b'E' | b'+' | b'-')
+                {
+                    i += 1;
+                }
+                spans.push((start..i, skin.syntax_number));
+            }
+            b't' | b'f' | b'n' => {
+                let rest = &src[i..];
+                match ["true", "false", "null"]
+                    .into_iter()
+                    .find(|kw| rest.starts_with(kw))
+                {
+                    Some(kw) => {
+                        spans.push((i..i + kw.len(), skin.syntax_literal));
+                        i += kw.len();
+                    }
+                    None => i += 1,
+                }
+            }
+            b'{' | b'}' | b'[' | b']' | b',' | b':' => {
+                spans.push((i..i + 1, skin.syntax_punct));
+                i += 1;
+            }
+            _ => i += 1,
+        }
+    }
+
+    spans
 }
 
 // ===================== 转换实现（纯函数，便于单测） =====================
@@ -513,5 +603,25 @@ mod tests {
         assert_eq!(remove_escape(&escaped), raw);
         // `\/` 是合法 JSON 转义但 serde 不会产出，去除时也要能还原。
         assert_eq!(remove_escape("a\\/b"), "a/b");
+    }
+
+    #[test]
+    fn highlight_classifies_json_tokens() {
+        let skin = &crate::theme::LIGHT;
+        let src = r#"{"a": 1, "b": "x", "c": true}"#;
+        let spans = json_highlight(src, skin);
+        let color_of = |needle: &str| {
+            let at = src.find(needle).expect("needle 一定在源串里");
+            spans
+                .iter()
+                .find(|(range, _)| range.start <= at && at < range.end)
+                .map(|(_, color)| *color)
+        };
+
+        assert_eq!(color_of("\"a\""), Some(skin.syntax_key));
+        assert_eq!(color_of("1"), Some(skin.syntax_number));
+        assert_eq!(color_of("\"x\""), Some(skin.syntax_string));
+        assert_eq!(color_of("true"), Some(skin.syntax_literal));
+        assert_eq!(color_of("{"), Some(skin.syntax_punct));
     }
 }

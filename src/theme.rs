@@ -66,6 +66,22 @@ pub struct Skin {
     pub input_readonly: Hsla,
     /// 输入框边框。
     pub input_border: Hsla,
+    /// 语法高亮：键名（JSON 里引号后跟冒号的那种字符串）。
+    pub syntax_key: Hsla,
+    /// 语法高亮：字符串值。
+    pub syntax_string: Hsla,
+    /// 语法高亮：数字。
+    pub syntax_number: Hsla,
+    /// 语法高亮：字面量（`true` / `false` / `null`）。
+    pub syntax_literal: Hsla,
+    /// 语法高亮：标点（括号、逗号、冒号）。
+    pub syntax_punct: Hsla,
+    /// 多行编辑器的行号文字。
+    pub gutter_text: Hsla,
+    /// 行号栏底色（比输入框底色退后一层，读作「非编辑区」）。
+    pub gutter_bg: Hsla,
+    /// 行号栏与正文之间的分隔线。
+    pub gutter_border: Hsla,
     /// 卡片静态阴影色（含 alpha）。
     pub shadow: Hsla,
     /// 悬停浮起阴影色（含 alpha，浅色下带主色调）。
@@ -132,6 +148,16 @@ pub static DARK: LazyLock<Skin> = LazyLock::new(|| Skin {
     input: c(0x12151B),
     input_readonly: c(0x0F1115),
     input_border: c(0x333A47),
+    // 深色下高亮要提亮、降饱和，否则在小字号正文里发荧光。
+    syntax_key: c(0x9BB0FF),
+    syntax_string: c(0x7FD88F),
+    syntax_number: c(0xF0A868),
+    syntax_literal: c(0xC4A6F7),
+    syntax_punct: c(0x8A93A6),
+    gutter_text: c(0x6B7382),
+    // 行号栏比 input 略亮一档，边界靠分隔线而不是明暗差来交代。
+    gutter_bg: c(0x171B22),
+    gutter_border: c(0x2A303B),
     shadow: ca(0x000000, 0.45),
     shadow_hover: gpui_kit::hsla(0.62, 0.6, 0.5, 0.30),
     tint_alpha: 0.20,
@@ -163,6 +189,15 @@ pub static LIGHT: LazyLock<Skin> = LazyLock::new(|| Skin {
     input: c(0xFFFFFF),
     input_readonly: c(0xF4F6FB),
     input_border: c(0xD7DCE5),
+    // 浅底上高亮要压暗、保饱和，否则白底上看不清。
+    syntax_key: c(0x4F46E5),
+    syntax_string: c(0x0F8A4D),
+    syntax_number: c(0xB45309),
+    syntax_literal: c(0x7C3AED),
+    syntax_punct: c(0x8A93A6),
+    gutter_text: c(0x9AA3B2),
+    gutter_bg: c(0xF7F9FC),
+    gutter_border: c(0xE6E9F0),
     shadow: ca(0x000000, 0.06),
     shadow_hover: gpui_kit::hsla(0.62, 0.45, 0.45, 0.16),
     tint_alpha: 0.12,

@@ -209,6 +209,10 @@ where
     // 必须先 `.id()` 把 `Div` 升格为 `Stateful<Div>`。
     let scroller = div()
         .id(SharedString::from(id.to_string()))
+        // 滚动容器自身要是 flex 容器，里面的内容才能用 `flex_grow` 铺满可视高度；
+        // 默认的块布局下子元素不是 flex 项，`flex_grow` 会被静默忽略。
+        .flex()
+        .flex_col()
         .flex_grow(1.0)
         // flex 项默认 min-height:auto，会被内容撑高而不产生内部滚动，压到 0 才有效。
         .min_h(px(0.))

@@ -25,9 +25,9 @@ pub struct HexView {
 impl HexView {
     pub fn new(state: Entity<AppState>, cx: &mut Context<Self>) -> Self {
         let text = TextInput::new_multiline(cx, "原始文本", 3);
-        let text_field = cx.new(|cx| MultilineFieldView::new(text.clone(), 360., cx));
+        let text_field = cx.new(|cx| MultilineFieldView::new(text.clone(), cx));
         let result = TextInput::new_multiline_readonly(cx, "结果将显示在这里（只读）", 1);
-        let result_field = cx.new(|cx| MultilineFieldView::new(result.clone(), 360., cx));
+        let result_field = cx.new(|cx| MultilineFieldView::new(result.clone(), cx));
         let _text_watch = cx.observe(&text, |this, _input, cx| {
             let s = this.text.read(cx).content.to_string();
             if s.is_empty() {
@@ -138,9 +138,10 @@ impl Render for HexView {
                     .flex()
                     .flex_col()
                     .gap_4()
-                    .items_start()
                     .p(px(32.))
                     .w_full()
+                    .flex_grow(1.)
+                    .min_h(px(0.))
                     .child(
                         div()
                             .flex()
@@ -148,6 +149,8 @@ impl Render for HexView {
                             .gap_4()
                             .items_stretch()
                             .w_full()
+                            .flex_grow(1.)
+                            .min_h(px(0.))
                             .child(left_card)
                             .child(right_card),
                     )

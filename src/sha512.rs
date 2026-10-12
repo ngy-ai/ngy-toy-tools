@@ -25,9 +25,9 @@ pub struct Sha512View {
 impl Sha512View {
     pub fn new(state: Entity<AppState>, cx: &mut Context<Self>) -> Self {
         let input = TextInput::new_multiline(cx, "输入要计算 SHA512 的字符串", 3);
-        let input_field = cx.new(|cx| MultilineFieldView::new(input.clone(), 360., cx));
+        let input_field = cx.new(|cx| MultilineFieldView::new(input.clone(), cx));
         let result = TextInput::new_multiline_readonly(cx, "结果将显示在这里（只读）", 1);
-        let result_field = cx.new(|cx| MultilineFieldView::new(result.clone(), 360., cx));
+        let result_field = cx.new(|cx| MultilineFieldView::new(result.clone(), cx));
         let _watch = cx.observe(&input, |this, _input, cx| {
             let s = this.input.read(cx).content.to_string();
             if s.is_empty() {
@@ -145,9 +145,10 @@ impl Render for Sha512View {
                     .flex()
                     .flex_col()
                     .gap_4()
-                    .items_start()
                     .p(px(32.))
                     .w_full()
+                    .flex_grow(1.)
+                    .min_h(px(0.))
                     .child(
                         div()
                             .flex()
@@ -155,6 +156,8 @@ impl Render for Sha512View {
                             .gap_4()
                             .items_stretch()
                             .w_full()
+                            .flex_grow(1.)
+                            .min_h(px(0.))
                             .child(left_card)
                             .child(right_card),
                     )

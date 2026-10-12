@@ -9,7 +9,7 @@
 //!   高度随内容增长；把它包进固定高度的 `scroll_area` 即可获得内部滚动。
 //! - 一次性 `register_keys(cx)`。
 
-use crate::theme;
+use crate::theme::{self, Skin};
 use std::ops::Range;
 
 use gpui_kit::actions;
@@ -46,6 +46,13 @@ actions!(
     ]
 );
 
+/// 多行输入框的垂直内边距（与 render 里的 `py` 一致：行号栏要按它上下延伸）。
+const PAD_Y: f32 = 9.;
+/// 行号字号（比正文小一档，行号是辅助信息）。
+const GUTTER_FONT_SIZE: f32 = 12.;
+/// 行号右边缘与正文左边缘的间距。
+const GUTTER_GAP: f32 = 10.;
+
 pub struct TextInput {
     pub focus_handle: FocusHandle,
     pub content: SharedString,
@@ -67,6 +74,8 @@ pub struct TextInput {
     is_selecting: bool,
     /// 只读模式：禁止编辑（拦截所有写入路径），但保留光标定位、选择与复制。
     readonly: bool,
+    /// 语法高亮器：内容 → 带颜色的字节区间（仅多行模式生效）。
+    highlighter: Option<fn(&str, &Skin) -> Vec<(Range<usize>, Hsla)>>,
 }
 
 impl TextInput {
@@ -75,12 +84,13 @@ impl TextInput {
         Self::build(cx, placeholder, false, 1, false)
     }
 
-    /// 多行输入框。`min_rows` 为内容不足时的最小行数。
+    /// 多行输入框（左侧自带行号栏）。`min_rows` 为内容不足时的最小行数。
     pub fn new_multiline(cx: &mut App, placeholder: &str, min_rows: usize) -> Entity<Self> {
         Self::build(cx, placeholder, true, min_rows.max(1), false)
     }
 
-    /// 只读多行输入框（结果预览用）：允许光标定位、选择与复制，但禁止任何编辑写入。
+    /// 只读多行输入框（结果预览用）：同样带行号栏，允许光标定位、选择与复制，
+    /// 但禁止任何编辑写入。
     pub fn new_multiline_readonly(
         cx: &mut App,
         placeholder: &str,
@@ -106,6 +116,7 @@ impl TextInput {
             multiline,
             min_rows,
             readonly,
+            highlighter: None,
             last_layout: None,
             last_lines: Vec::new(),
             last_line_height: px(0.),
@@ -131,6 +142,27 @@ impl TextInput {
         self.selection_reversed = false;
         self.marked_range = None;
         cx.notify();
+    }
+
+    /// 设置语法高亮器（多行模式；可编辑输入与只读结果框都能用）。
+    ///
+    /// 高亮器是纯函数：拿内容与当前皮肤，给出「哪些字节区间该用什么颜色」。
+    /// 它每帧对全量内容跑一次，实现要避免重复解析（JSON 那种词法扫描是合适量级）。
+    pub fn set_highlighter(
+        &mut self,
+        f: fn(&str, &Skin) -> Vec<(Range<usize>, Hsla)>,
+        cx: &mut Context<Self>,
+    ) {
+        self.highlighter = Some(f);
+        cx.notify();
+    }
+
+    /// 当前内容的高亮区间；没配高亮器或内容为空时是空表。
+    fn highlight_spans(&self, skin: &Skin) -> Vec<(Range<usize>, Hsla)> {
+        match self.highlighter {
+            Some(f) if !self.content.is_empty() => f(&self.content, skin),
+            _ => Vec::new(),
+        }
     }
 
     fn left(&mut self, _: &Left, _: &mut Window, cx: &mut Context<Self>) {
@@ -592,71 +624,108 @@ impl EntityInputHandler for TextInput {
     }
 }
 
-/// 按文本内容与标记区间构造 shaping 用的 run（标记区间加下划线）。
+/// 行号栏宽度：按最大行号的位数留够（至少按 2 位算，免得行数一涨就抖）。
+fn gutter_width(content: &str) -> Pixels {
+    let lines = content.bytes().filter(|b| *b == b'\n').count() + 1;
+    let digits = lines.to_string().len().max(2) as f32;
+    px(20. + digits * 8.)
+}
+
+/// 按文本内容、语法高亮区间与标记区间构造 shaping 用的 run。
+///
+/// 两类区间都只是「切分点」：先收齐所有边界，再让每一段取覆盖它起点的 span 颜色
+/// （没有 span 覆盖就用 `text_color`），落在标记区间里的段加下划线。
 fn build_runs(
     display_text: &SharedString,
     style: &TextStyle,
     text_color: Hsla,
     marked_range: Option<&Range<usize>>,
+    spans: &[(Range<usize>, Hsla)],
 ) -> Vec<TextRun> {
-    let run = TextRun {
-        len: display_text.len(),
-        font: style.font(),
-        color: text_color,
-        background_color: None,
-        underline: None,
-        strikethrough: None,
-    };
-    if let Some(marked_range) = marked_range {
-        vec![
-            TextRun {
-                len: marked_range.start,
-                ..run.clone()
-            },
-            TextRun {
-                len: marked_range.end - marked_range.start,
-                underline: Some(UnderlineStyle {
-                    color: Some(run.color),
-                    thickness: px(1.0),
-                    wavy: false,
-                }),
-                ..run.clone()
-            },
-            TextRun {
-                len: display_text.len() - marked_range.end,
-                ..run
-            },
-        ]
-        .into_iter()
-        .filter(|run| run.len > 0)
-        .collect()
-    } else {
-        vec![run]
+    let len = display_text.len();
+    let mut cuts = vec![0usize, len];
+    for (range, _) in spans {
+        cuts.push(range.start.min(len));
+        cuts.push(range.end.min(len));
     }
+    if let Some(marked) = marked_range {
+        cuts.push(marked.start.min(len));
+        cuts.push(marked.end.min(len));
+    }
+    cuts.sort_unstable();
+    cuts.dedup();
+
+    let font = style.font();
+    let mut runs: Vec<TextRun> = Vec::with_capacity(cuts.len().saturating_sub(1));
+    for pair in cuts.windows(2) {
+        let (start, end) = (pair[0], pair[1]);
+        if end <= start {
+            continue;
+        }
+        let color = spans
+            .iter()
+            .find(|(range, _)| range.start <= start && start < range.end)
+            .map(|(_, color)| *color)
+            .unwrap_or(text_color);
+        let underlined = marked_range.is_some_and(|m| m.start <= start && start < m.end);
+        runs.push(TextRun {
+            len: end - start,
+            font: font.clone(),
+            color,
+            background_color: None,
+            underline: underlined.then_some(UnderlineStyle {
+                color: Some(color),
+                thickness: px(1.0),
+                wavy: false,
+            }),
+            strikethrough: None,
+        });
+    }
+
+    // 空文本时上面会切出零段，这里补一个空 run，保证 shaping 拿到非空 runs。
+    if runs.is_empty() {
+        runs.push(TextRun {
+            len: 0,
+            font,
+            color: text_color,
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        });
+    }
+    runs
 }
 
-/// 取光标所在的 (行内 x, 行内 y)；多行折行时 y 用于区分折行。
+/// 取光标在整段文本里的 (x, y)。
+///
+/// 两个 y 要分开算：`position_for_index` 给的是**行内**折行的 y，
+/// 还要再加上该硬行之前所有硬行的累计高度，否则多行内容的光标会全画在第一行。
 fn position_in_lines(
     lines: &[WrappedLine],
     offset: usize,
     line_height: Pixels,
 ) -> Option<Point<Pixels>> {
     let mut start = 0usize;
+    let mut top = px(0.);
     for line in lines {
         let end = start + line.len();
         if offset <= end {
             let local = offset.saturating_sub(start).min(line.len());
             if let Some(pos) = line.position_for_index(local, line_height) {
-                return Some(point(pos.x, pos.y));
+                return Some(point(pos.x, top + pos.y));
             }
             return None;
         }
+        top += line.size(line_height).height;
         start = end + 1;
     }
     None
 }
 
 /// 多行选区的矩形块（按视觉行拆开，折行也能正确覆盖）。
+///
+/// 纵向位置 = 该硬行之前的累计高度 + 行内折行偏移；少了前半截的话，
+/// 每一行的选区都会画在第一行上。
 fn selection_rects(
     lines: &[WrappedLine],
     range: &Range<usize>,
@@ -665,9 +734,11 @@ fn selection_rects(
 ) -> Vec<Bounds<Pixels>> {
     let mut rects = Vec::new();
     let mut line_start = 0usize;
+    let mut line_top = px(0.);
 
     for line in lines {
         let line_end = line_start + line.len();
+        let row_height = line.size(line_height).height;
         // 选区与本行的交集（选区跨行时，行尾的 `\n` 归上一行，所以用 `<=`）。
         let sel_start = range.start.clamp(line_start, line_end);
         let sel_end = range.end.clamp(line_start, line_end);
@@ -693,7 +764,7 @@ fn selection_rects(
                         rects.push(Bounds::new(
                             point(
                                 bounds.left() + x0,
-                                bounds.top() + line_height * row as f32,
+                                bounds.top() + line_top + line_height * row as f32,
                             ),
                             size(x1 - x0, line_height),
                         ));
@@ -702,6 +773,7 @@ fn selection_rects(
             }
         }
 
+        line_top += row_height;
         line_start = line_end + 1;
     }
 
@@ -710,6 +782,8 @@ fn selection_rects(
 
 struct TextElement {
     input: Entity<TextInput>,
+    /// 行号栏宽度（多行模式；`0` 表示不画行号）。
+    gutter: Pixels,
 }
 
 struct PrepaintState {
@@ -720,6 +794,8 @@ struct PrepaintState {
     line_height: Pixels,
     cursor: Option<PaintQuad>,
     selection: Vec<PaintQuad>,
+    /// 行号栏宽度（`0` 表示不画行号 —— 单行模式）。
+    gutter: Pixels,
 }
 
 impl IntoElement for TextElement {
@@ -764,7 +840,7 @@ impl Element for TextElement {
                     .line_height
                     .to_pixels(font_size.into(), window.rem_size()),
             );
-            let (display_text, text_color, marked_range, min_rows) = {
+            let (display_text, text_color, marked_range, min_rows, spans) = {
                 let input = self.input.read(cx);
                 if input.content.is_empty() {
                     (
@@ -773,6 +849,7 @@ impl Element for TextElement {
                         skin.text_placeholder,
                         None,
                         input.min_rows,
+                        Vec::new(),
                     )
                 } else {
                     (
@@ -780,10 +857,17 @@ impl Element for TextElement {
                         text_style.color,
                         input.marked_range.clone(),
                         input.min_rows,
+                        input.highlight_spans(skin),
                     )
                 }
             };
-            let runs = build_runs(&display_text, &text_style, text_color, marked_range.as_ref());
+            let runs = build_runs(
+                &display_text,
+                &text_style,
+                text_color,
+                marked_range.as_ref(),
+                &spans,
+            );
             let min_height = line_height * min_rows as f32;
 
             let layout_id = window.request_measured_layout(style, move |known, available, window, _| {
@@ -834,8 +918,14 @@ impl Element for TextElement {
                 .to_pixels(font_size.into(), window.rem_size()),
         );
 
-        let (content, placeholder, selected_range, cursor, marked_range, multiline) = {
+        let (content, placeholder, selected_range, cursor, marked_range, multiline, spans) = {
             let input = self.input.read(cx);
+            // 占位符不参与高亮：只在真有内容时才算区间。
+            let spans = if input.content.is_empty() {
+                Vec::new()
+            } else {
+                input.highlight_spans(skin)
+            };
             (
                 input.content.clone(),
                 input.placeholder.clone(),
@@ -843,6 +933,7 @@ impl Element for TextElement {
                 input.cursor_offset(),
                 input.marked_range.clone(),
                 input.multiline,
+                spans,
             )
         };
 
@@ -851,7 +942,9 @@ impl Element for TextElement {
         } else {
             (content.clone(), style.color)
         };
-        let runs = build_runs(&display_text, &style, text_color, marked_range.as_ref());
+        let runs = build_runs(&display_text, &style, text_color, marked_range.as_ref(), &spans);
+        // 行号栏宽度由 render 算好传进来（和正文左内边距同源，不在这里重算）。
+        let gutter = self.gutter;
 
         if multiline {
             let lines: Vec<WrappedLine> = window
@@ -892,6 +985,7 @@ impl Element for TextElement {
                 line_height,
                 cursor: cursor_quad,
                 selection,
+                gutter,
             };
         }
 
@@ -936,6 +1030,7 @@ impl Element for TextElement {
             line_height,
             cursor: cursor_quad,
             selection,
+            gutter,
         }
     }
 
@@ -958,6 +1053,66 @@ impl Element for TextElement {
 
         for quad in prepaint.selection.drain(..) {
             window.paint_quad(quad)
+        }
+
+        // ---- 行号栏（多行编辑器）：底色 + 分隔线 + 逐行数字 ----
+        // 行号按「硬行」编号：一个逻辑行折行成多条视觉行时，行号只出现在第一视觉行；
+        // 垂直位置与正文用同一套行高累加，所以折行时行号也不会和正文错位。
+        let gutter = prepaint.gutter;
+        if gutter > px(0.) {
+            let skin = theme::skin(cx);
+            let top = bounds.top() - px(PAD_Y);
+            let height = bounds.size.height + px(PAD_Y * 2.);
+            let left = bounds.left() - gutter;
+            window.paint_quad(fill(
+                Bounds::new(point(left, top), size(gutter, height)),
+                skin.gutter_bg,
+            ));
+            window.paint_quad(fill(
+                Bounds::new(point(bounds.left() - px(1.), top), size(px(1.), height)),
+                skin.gutter_border,
+            ));
+
+            let joined = (1..=prepaint.lines.len())
+                .map(|n| n.to_string())
+                .collect::<Vec<_>>()
+                .join("\n");
+            if !joined.is_empty() {
+                let style = window.text_style().clone();
+                let line_height = prepaint.line_height;
+                let run = TextRun {
+                    len: joined.len(),
+                    font: style.font(),
+                    color: skin.gutter_text,
+                    background_color: None,
+                    underline: None,
+                    strikethrough: None,
+                };
+                // 行号一次性 shaping 成多行再逐行落位：每行一次 shape 调用在大文档上太贵。
+                let numbers: Vec<WrappedLine> = window
+                    .text_system()
+                    .shape_text(joined.into(), px(GUTTER_FONT_SIZE), &[run], None, None)
+                    .map(|lines| lines.into_iter().collect())
+                    .unwrap_or_default();
+
+                let mut y = bounds.top();
+                for (line, number) in prepaint.lines.iter().zip(numbers.iter()) {
+                    let row_height = line.size(line_height).height;
+                    let width = number.width();
+                    let _ = number.paint(
+                        point(
+                            bounds.left() - px(GUTTER_GAP) - width,
+                            y + (row_height - line_height) / 2.,
+                        ),
+                        line_height,
+                        TextAlign::Left,
+                        None,
+                        window,
+                        cx,
+                    );
+                    y += row_height;
+                }
+            }
         }
 
         if let Some(line) = prepaint.line.take() {
@@ -1013,6 +1168,12 @@ impl Render for TextInput {
         let skin = theme::skin(cx);
         let multiline = self.multiline;
         let readonly = self.readonly;
+        // 多行编辑器在左侧留出行号栏：宽度随行数位数变化，正文左内边距要跟着让位。
+        let gutter = if multiline {
+            gutter_width(&self.content)
+        } else {
+            px(0.)
+        };
         let mut el = div()
             .flex()
             .key_context("TextInput")
@@ -1033,8 +1194,9 @@ impl Render for TextInput {
             .border_1()
             .border_color(skin.input_border)
             .rounded(px(10.))
-            .px(px(14.))
-            .py(px(9.))
+            .pl(gutter + px(14.))
+            .pr(px(14.))
+            .py(px(PAD_Y))
             .line_height(px(if multiline { 22. } else { 30. }))
             .text_size(px(if multiline { 14. } else { 18. }))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
@@ -1063,7 +1225,19 @@ impl Render for TextInput {
                 .hover(move |s| s.border_color(skin.primary));
         }
 
-        el.child(TextElement { input: cx.entity() })
+        // 多行：吃掉容器里剩下的高度 —— 内容少的时候输入框也铺满卡片，不会被留白晾在上面；
+        // 内容多的时候 flex 项的基础尺寸由内容撑开，超出容器的部分交给外层 `scroll_area` 滚动。
+        //
+        // 这里不能用 `min_h(relative(1.))`：父容器（滚动区）的高度是 flex_grow 分出来的，
+        // 百分比 min-height 在这种「高度不是显式值」的链路上解析不出结果，等于没写。
+        if multiline {
+            el = el.flex_grow(1.0).min_h(px(0.));
+        }
+
+        el.child(TextElement {
+            input: cx.entity(),
+            gutter,
+        })
     }
 }
 

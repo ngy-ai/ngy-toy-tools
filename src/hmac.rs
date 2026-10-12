@@ -31,11 +31,11 @@ pub struct HmacView {
 impl HmacView {
     pub fn new(state: Entity<AppState>, cx: &mut Context<Self>) -> Self {
         let key = TextInput::new_multiline(cx, "密钥（任意字符串）", 3);
-        let key_field = cx.new(|cx| MultilineFieldView::new(key.clone(), 120., cx));
+        let key_field = cx.new(|cx| MultilineFieldView::new(key.clone(), cx));
         let message = TextInput::new_multiline(cx, "待签名的消息", 3);
-        let msg_field = cx.new(|cx| MultilineFieldView::new(message.clone(), 240., cx));
+        let msg_field = cx.new(|cx| MultilineFieldView::new(message.clone(), cx));
         let result = TextInput::new_multiline_readonly(cx, "结果将显示在这里（只读）", 1);
-        let result_field = cx.new(|cx| MultilineFieldView::new(result.clone(), 360., cx));
+        let result_field = cx.new(|cx| MultilineFieldView::new(result.clone(), cx));
         let _key_watch = cx.observe(&key, |this, _input, cx| this.recompute(cx));
         let _msg_watch = cx.observe(&message, |this, _input, cx| this.recompute(cx));
         Self {
@@ -166,9 +166,10 @@ impl Render for HmacView {
                     .flex()
                     .flex_col()
                     .gap_4()
-                    .items_start()
                     .p(px(32.))
                     .w_full()
+                    .flex_grow(1.)
+                    .min_h(px(0.))
                     .child(
                         div()
                             .flex()
@@ -176,6 +177,8 @@ impl Render for HmacView {
                             .gap_4()
                             .items_stretch()
                             .w_full()
+                            .flex_grow(1.)
+                            .min_h(px(0.))
                             .child(left_card)
                             .child(right_card),
                     )
