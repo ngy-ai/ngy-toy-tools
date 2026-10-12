@@ -65,7 +65,7 @@ impl Render for UrlView {
             .rounded(px(12.))
             .shadow(skin.shade())
             .p(px(24.))
-            .w(px(720.))
+            .w_full()
             .child(
                 div()
                     .text_color(skin.text)
@@ -114,7 +114,7 @@ impl Render for UrlView {
             .rounded(px(12.))
             .shadow(skin.shade())
             .p(px(24.))
-            .w(px(720.))
+            .w_full()
             .child(
                 div()
                     .text_color(skin.text)
