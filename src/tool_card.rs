@@ -19,8 +19,8 @@ use crate::model::Tool;
 use crate::skin_picker::skin_picker;
 use crate::state::AppState;
 use crate::theme::{self, Skin};
-use gpui::prelude::*;
-use gpui::{div, px, rgb, Context, Entity, FontWeight, Render, Window};
+use gpui_kit::prelude::*;
+use gpui_kit::{div, px, rgb, Context, Entity, FontWeight, Render, Window};
 
 /// 工具页通用顶栏：返回按钮 + 标题 + 皮肤切换。
 pub fn tool_header<V>(
@@ -97,7 +97,7 @@ pub fn ghost_action<V>(
     id: &str,
     skin: &'static Skin,
     cx: &mut Context<V>,
-    handler: impl Fn(&mut V, &gpui::ClickEvent, &mut Window, &mut Context<V>) + 'static,
+    handler: impl Fn(&mut V, &gpui_kit::ClickEvent, &mut Window, &mut Context<V>) + 'static,
 ) -> impl IntoElement
 where
     V: Render,
@@ -123,7 +123,7 @@ pub fn solid_action<V>(
     id: &str,
     skin: &'static Skin,
     cx: &mut Context<V>,
-    handler: impl Fn(&mut V, &gpui::ClickEvent, &mut Window, &mut Context<V>) + 'static,
+    handler: impl Fn(&mut V, &gpui_kit::ClickEvent, &mut Window, &mut Context<V>) + 'static,
 ) -> impl IntoElement
 where
     V: Render,

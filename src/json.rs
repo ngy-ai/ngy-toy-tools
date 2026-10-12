@@ -11,8 +11,8 @@ use crate::state::AppState;
 use crate::text_input::TextInput;
 use crate::tool_card::{ghost_action, tool_header};
 use crate::theme::{self, Skin};
-use gpui::prelude::*;
-use gpui::{
+use gpui_kit::prelude::*;
+use gpui_kit::{
     div, px, App, ClipboardItem, Context, Div, Entity, FontWeight, Render, ScrollHandle,
     Subscription, Window,
 };

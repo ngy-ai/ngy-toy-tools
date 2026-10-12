@@ -35,11 +35,11 @@ use crate::app_root::AppView;
 use crate::state::AppState;
 use crate::text_input::register_keys;
 use crate::theme::{Preference, SkinPreference};
-use gpui::prelude::*;
-use gpui::{
+use gpui_kit::prelude::*;
+use gpui_kit::{
     App, Bounds, WindowAppearance, WindowBackgroundAppearance, WindowBounds, WindowOptions, px, size,
 };
-use gpui_platform::application;
+use gpui_kit::application;
 
 fn main() {
     application().run(move |cx: &mut App| {
@@ -75,7 +75,7 @@ fn main() {
         cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
-                titlebar: Some(gpui::TitlebarOptions {
+                titlebar: Some(gpui_kit::TitlebarOptions {
                     title: Some("开发者小工具".into()),
                     appears_transparent: false,
                     ..Default::default()

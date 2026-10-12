@@ -12,9 +12,9 @@
 use crate::theme;
 use std::ops::Range;
 
-use gpui::actions;
-use gpui::ClipboardItem;
-use gpui::{
+use gpui_kit::actions;
+use gpui_kit::ClipboardItem;
+use gpui_kit::{
     div, fill, point, prelude::*, px, relative, size, App, AvailableSpace,
     Bounds, Context, CursorStyle, ElementId, ElementInputHandler, Entity, EntityInputHandler,
     FocusHandle, Focusable, GlobalElementId, Hsla, InspectorElementId, KeyBinding, LayoutId,
@@ -579,7 +579,7 @@ impl EntityInputHandler for TextInput {
 
     fn character_index_for_point(
         &mut self,
-        point: gpui::Point<Pixels>,
+        point: gpui_kit::Point<Pixels>,
         _window: &mut Window,
         _cx: &mut Context<Self>,
     ) -> Option<usize> {
@@ -964,7 +964,7 @@ impl Element for TextElement {
             line.paint(
                 bounds.origin,
                 window.line_height(),
-                gpui::TextAlign::Left,
+                gpui_kit::TextAlign::Left,
                 None,
                 window,
                 cx,

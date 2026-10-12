@@ -15,7 +15,7 @@
 //! 的 Windows 实现是空实现，只有 macOS 会真的切原生窗口外观。所以 `preference`
 //! 参与 `resolve()`，`set_window_appearance` 只是顺带调一下（macOS 需要）。
 
-use gpui::{px, rgb, BoxShadow, Global, Hsla, Window, WindowAppearance};
+use gpui_kit::{px, rgb, BoxShadow, Global, Hsla, Window, WindowAppearance};
 use std::sync::LazyLock;
 
 /// 一套皮肤的全部颜色。
@@ -133,7 +133,7 @@ pub static DARK: LazyLock<Skin> = LazyLock::new(|| Skin {
     input_readonly: c(0x0F1115),
     input_border: c(0x333A47),
     shadow: ca(0x000000, 0.45),
-    shadow_hover: gpui::hsla(0.62, 0.6, 0.5, 0.30),
+    shadow_hover: gpui_kit::hsla(0.62, 0.6, 0.5, 0.30),
     tint_alpha: 0.20,
 });
 
@@ -151,7 +151,7 @@ pub static LIGHT: LazyLock<Skin> = LazyLock::new(|| Skin {
     text_placeholder: ca(0x000000, 0.2),
     selection: ca(0x3311FF, 0.19),
     // 浅色下沿用原先的纯蓝光标，保持既有观感。
-    caret: gpui::blue(),
+    caret: gpui_kit::blue(),
     primary: c(0x4F46E5),
     primary_hover: c(0x4338CA),
     primary_soft: c(0xEEF2FF),
@@ -164,7 +164,7 @@ pub static LIGHT: LazyLock<Skin> = LazyLock::new(|| Skin {
     input_readonly: c(0xF4F6FB),
     input_border: c(0xD7DCE5),
     shadow: ca(0x000000, 0.06),
-    shadow_hover: gpui::hsla(0.62, 0.45, 0.45, 0.16),
+    shadow_hover: gpui_kit::hsla(0.62, 0.45, 0.45, 0.16),
     tint_alpha: 0.12,
 });
 
@@ -281,12 +281,12 @@ pub struct SkinPreference(pub Preference);
 impl Global for SkinPreference {}
 
 /// 这一帧该用的皮肤。**每个 `render` 开头取一次**，不要跨帧缓存。
-pub fn skin(cx: &gpui::App) -> &'static Skin {
+pub fn skin(cx: &gpui_kit::App) -> &'static Skin {
     preference(cx).resolve(cx.window_appearance())
 }
 
 /// 当前偏好（用户的选择）。
-pub fn preference(cx: &gpui::App) -> Preference {
+pub fn preference(cx: &gpui_kit::App) -> Preference {
     cx.global::<SkinPreference>().0
 }
 
@@ -296,7 +296,7 @@ pub fn preference(cx: &gpui::App) -> Preference {
 /// 的会话里（`GetForegroundWindow() == 0`、屏幕 DC 拒绝访问）抓不到任何像素。
 /// 这条日志把「偏好 × 平台外观 → 选中的色板」这条链打出来，配合色板级单测，
 /// 在没有桌面的机器上也能验证切换与持久化真的走通了。
-pub fn trace(label: &str, cx: &gpui::App) {
+pub fn trace(label: &str, cx: &gpui_kit::App) {
     if std::env::var_os("NGY_SKIN_TRACE").is_none() {
         return;
     }
@@ -322,7 +322,7 @@ pub fn trace(label: &str, cx: &gpui::App) {
 /// `ViewElement` 的 prepaint 缓存在该标志下失效，于是**整棵视图树重渲染**。
 /// 只对当前视图 `cx.notify()` 是不够的 —— 颜色是在各视图自己的 `render` 里取的，
 /// 别的视图不重渲染就还是旧皮肤。
-pub fn set_preference(next: Preference, window: &mut Window, cx: &mut gpui::App) {
+pub fn set_preference(next: Preference, window: &mut Window, cx: &mut gpui_kit::App) {
     // 去重：每次点击都写一次盘没必要。
     if preference(cx) == next {
         return;
@@ -345,7 +345,7 @@ pub fn set_preference(next: Preference, window: &mut Window, cx: &mut gpui::App)
 #[cfg(test)]
 mod tests {
     use super::{Polarity, Preference, Skin, DARK, LIGHT};
-    use gpui::{Hsla, Rgba, WindowAppearance};
+    use gpui_kit::{Hsla, Rgba, WindowAppearance};
 
     /// 按固定顺序取出所有颜色字段，便于「两套逐字段比对」和「漏改一处」检测。
     fn colors(skin: &Skin) -> Vec<(&'static str, Hsla)> {

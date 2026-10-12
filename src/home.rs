@@ -8,8 +8,8 @@ use crate::section::CategorySection;
 use crate::skin_picker::skin_picker;
 use crate::state::AppState;
 use crate::theme::{self, Skin};
-use gpui::prelude::*;
-use gpui::{
+use gpui_kit::prelude::*;
+use gpui_kit::{
     div, px, App, Context, Entity, FontWeight, Point, Render, ScrollHandle, Styled, Window,
 };
 

@@ -4,8 +4,8 @@
 //! 选中项用主色实心填充 —— 比菜单里的 `●` 标记更省一层缩进对齐的麻烦。
 
 use crate::theme::{self, Preference, Skin};
-use gpui::prelude::*;
-use gpui::{div, px, Context, FontWeight, Render};
+use gpui_kit::prelude::*;
+use gpui_kit::{div, px, Context, FontWeight, Render};
 
 /// 皮肤切换控件。
 ///

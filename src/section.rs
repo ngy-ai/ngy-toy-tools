@@ -6,8 +6,8 @@ use crate::model::{Category, TOOLS};
 use crate::state::AppState;
 use crate::tool_card::ToolCard;
 use crate::theme::{self};
-use gpui::prelude::*;
-use gpui::{div, px, App, Context, Entity, FontWeight, Render, Window};
+use gpui_kit::prelude::*;
+use gpui_kit::{div, px, App, Context, Entity, FontWeight, Render, Window};
 
 /// 单个分类块：标题 + 工具网格。
 pub struct CategorySection {

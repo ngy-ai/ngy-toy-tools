@@ -11,9 +11,9 @@ use crate::text_input::TextInput;
 use crate::tool_card::{ghost_action, tool_header};
 use crate::theme::{self};
 use chrono::{Local, NaiveDateTime, TimeZone, Utc};
-use gpui::prelude::*;
-use gpui::ClipboardItem;
-use gpui::{div, px, App, Context, Entity, FontWeight, Render, Window};
+use gpui_kit::prelude::*;
+use gpui_kit::ClipboardItem;
+use gpui_kit::{div, px, App, Context, Entity, FontWeight, Render, Window};
 
 /// 时间戳（整数）→ 本地日期时间字符串。
 fn ts_to_date(value: i64, unit_ms: bool) -> Option<String> {

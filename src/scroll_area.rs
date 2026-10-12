@@ -17,8 +17,8 @@
 //! `notify` 当前视图，独立子视图不会重绘，滑块就会停在原地不动。
 
 use crate::theme::Skin;
-use gpui::prelude::*;
-use gpui::{
+use gpui_kit::prelude::*;
+use gpui_kit::{
     div, px, Context, Div, EntityId, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
     Pixels, Point, Render, ScrollHandle, SharedString, Stateful, Styled, Window,
 };

@@ -15,8 +15,8 @@ use crate::timestamp::TimestampView;
 use crate::theme::{self};
 use crate::url::UrlView;
 use crate::uuid::UuidView;
-use gpui::prelude::*;
-use gpui::{div, App, AnyElement, Context, Entity, Render, Window};
+use gpui_kit::prelude::*;
+use gpui_kit::{div, App, AnyElement, Context, Entity, Render, Window};
 
 /// 应用根视图，持有所有页面实体；按当前路由渲染对应页面。
 pub struct AppView {

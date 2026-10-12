@@ -12,8 +12,8 @@
 use crate::scroll_area::{scroll_area, ScrollBarHost, ScrollBarState};
 use crate::text_input::TextInput;
 use crate::theme::{self};
-use gpui::prelude::*;
-use gpui::{px, Context, Entity, Render, ScrollHandle, Subscription, Window};
+use gpui_kit::prelude::*;
+use gpui_kit::{px, Context, Entity, Render, ScrollHandle, Subscription, Window};
 
 /// 固定的多行输入字段（一个输入框 + 一条自绘滚动条 + 固定高度容器）。
 pub struct MultilineFieldView {

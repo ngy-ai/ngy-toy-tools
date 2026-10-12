@@ -9,9 +9,9 @@ use crate::text_input::TextInput;
 use crate::tool_card::{ghost_action, tool_header};
 use crate::theme::{self, Skin};
 use base64::Engine as _;
-use gpui::prelude::*;
-use gpui::ClipboardItem;
-use gpui::{div, px, App, Context, Entity, FontWeight, Render, Subscription, Window};
+use gpui_kit::prelude::*;
+use gpui_kit::ClipboardItem;
+use gpui_kit::{div, px, App, Context, Entity, FontWeight, Render, Subscription, Window};
 
 pub struct Base64View {
     state: Entity<AppState>,

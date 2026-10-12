@@ -6,9 +6,9 @@ use crate::state::AppState;
 use crate::text_input::TextInput;
 use crate::tool_card::{ghost_action, tool_header};
 use crate::theme::{self};
-use gpui::prelude::*;
-use gpui::ClipboardItem;
-use gpui::{div, px, App, Context, Entity, FontWeight, Render, Window};
+use gpui_kit::prelude::*;
+use gpui_kit::ClipboardItem;
+use gpui_kit::{div, px, App, Context, Entity, FontWeight, Render, Window};
 use urlencoding::{decode, encode};
 
 pub struct UrlView {
