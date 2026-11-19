@@ -30,6 +30,7 @@ mod sha512;
 mod hmac;
 mod crc32;
 mod hex;
+mod unicode;
 
 use crate::app_root::AppView;
 use crate::state::AppState;

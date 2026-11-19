@@ -102,6 +102,15 @@ pub const TOOLS: &[Tool] = &[
         color: 0x8B5CF6,
     },
     Tool {
+        id: "unicode",
+        name: "Unicode 转换",
+        description: "中文与 Unicode 编码互转",
+        recommended: true,
+        category: Category::DevTools,
+        icon: "🈯",
+        color: 0x06B6D4,
+    },
+    Tool {
         id: "uuid",
         name: "UUID 生成",
         description: "生成 UUID v4",

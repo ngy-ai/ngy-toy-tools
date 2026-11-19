@@ -314,7 +314,7 @@ impl Render for JsonView {
 ///
 /// 只做词法近似（不建语法树），所以残缺/非法 JSON 也能正常上色 —— 编辑器里最该有的
 /// 行为就是边打边着色，不该因为少一个括号整篇掉色。颜色全部来自皮肤，实现里不写死色值。
-fn json_highlight(src: &str, skin: &Skin) -> Vec<(Range<usize>, Hsla)> {
+pub(crate) fn json_highlight(src: &str, skin: &Skin) -> Vec<(Range<usize>, Hsla)> {
     // 每帧全量跑一次，成本与长度线性相关；超大文本直接放弃上色，保住打字流畅。
     const MAX_HIGHLIGHT_BYTES: usize = 200_000;
     if src.len() > MAX_HIGHLIGHT_BYTES {
@@ -407,7 +407,7 @@ fn compact_json(input: &str) -> Result<String, String> {
 }
 
 /// 把非 ASCII 字符转成 `\uXXXX`（BMP 外的字符会拆成代理对），ASCII 原样保留。
-fn to_unicode_escape(input: &str) -> String {
+pub(crate) fn to_unicode_escape(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     for ch in input.chars() {
         if ch.is_ascii() {
@@ -423,7 +423,7 @@ fn to_unicode_escape(input: &str) -> String {
 }
 
 /// 把 `\uXXXX`（含 `\uD83D\uDE00` 这类代理对）还原成字符，其余原样保留。
-fn from_unicode_escape(input: &str) -> String {
+pub(crate) fn from_unicode_escape(input: &str) -> String {
     let chars: Vec<char> = input.chars().collect();
     let mut out = String::with_capacity(input.len());
     let mut i = 0;

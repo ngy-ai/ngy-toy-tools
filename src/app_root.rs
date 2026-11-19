@@ -13,6 +13,7 @@ use crate::sha512::Sha512View;
 use crate::state::AppState;
 use crate::timestamp::TimestampView;
 use crate::theme::{self};
+use crate::unicode::UnicodeView;
 use crate::url::UrlView;
 use crate::uuid::UuidView;
 use gpui_kit::prelude::*;
@@ -34,6 +35,7 @@ pub struct AppView {
     hmac: Entity<HmacView>,
     crc32: Entity<Crc32View>,
     hex: Entity<HexView>,
+    unicode: Entity<UnicodeView>,
 }
 
 impl AppView {
@@ -51,6 +53,7 @@ impl AppView {
         let hmac = cx.new(|cx| HmacView::new(state.clone(), cx));
         let crc32 = cx.new(|cx| Crc32View::new(state.clone(), cx));
         let hex = cx.new(|cx| HexView::new(state.clone(), cx));
+        let unicode = cx.new(|cx| UnicodeView::new(state.clone(), cx));
 
         Self {
             state,
@@ -67,6 +70,7 @@ impl AppView {
             hmac,
             crc32,
             hex,
+            unicode,
         }
     }
 }
@@ -88,6 +92,7 @@ impl Render for AppView {
             Some("hmac") => self.hmac.clone().into_any_element(),
             Some("crc32") => self.crc32.clone().into_any_element(),
             Some("hex") => self.hex.clone().into_any_element(),
+            Some("unicode") => self.unicode.clone().into_any_element(),
             // 未知 id 兜底回首页
             Some(_) => self.home.clone().into_any_element(),
         };
